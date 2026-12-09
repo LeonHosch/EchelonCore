@@ -36,7 +36,6 @@ public final class EchelonAdminModule {
     private static final List<AdminPanelRegistry.AdminTab> TABS = List.of(
             new AdminPanelRegistry.AdminTab(KINGDOM, "Kingdom", AdminPanelRegistry.MODERATE, "Players"),
             new AdminPanelRegistry.AdminTab(ANOMALIES, "Anomalies", AdminPanelRegistry.BUILD, "World"),
-            new AdminPanelRegistry.AdminTab(ekuzo.echeloncore.encounter.BossEncounterAdmin.PAGE, "Boss Encounters", AdminPanelRegistry.BUILD, "Creatures"),
             new AdminPanelRegistry.AdminTab(ADVANCEMENTS, "Advancements", AdminPanelRegistry.LOGS, "Progression"),
             new AdminPanelRegistry.AdminTab(OVERVIEW, "Echelon status", AdminPanelRegistry.LOGS, "Server"));
 
@@ -65,7 +64,6 @@ public final class EchelonAdminModule {
         public String page(ServerPlayer player, String pageId) {
             if (!ekuzo.crazyworldprogression.CwpPermissions.isWorldBuilder(player)) return WORLD_RANK;
             boolean allowed = pageId.equals(ANOMALIES) || pageId.equals(ANOMALY_NEW) || pageId.startsWith(ANOMALY_EDIT)
-                    || ekuzo.echeloncore.encounter.BossEncounterAdmin.owns(pageId)
                     || pageId.startsWith(AdminCategories.PAGE + "anomaly|");
             return allowed ? null : "Builders can only use the Build pages.";
         }
@@ -90,7 +88,6 @@ public final class EchelonAdminModule {
     // Route a requested Echelon tab to freshly calculated server state.
     private static AdminPanelRegistry.AdminPage page(ServerPlayer player, String pageId) {
         if (AdminCategories.owns(pageId)) return AdminCategories.page(player, pageId, TABS);
-        if (ekuzo.echeloncore.encounter.BossEncounterAdmin.owns(pageId)) return ekuzo.echeloncore.encounter.BossEncounterAdmin.page(player, pageId, TABS);
         if (pageId.equals(ANOMALY_NEW)) return newAnomalyPage(player);
         if (pageId.startsWith(ANOMALY_EDIT)) {
             return anomalyEditorPage(player, Identifier.parse(pageId.substring(ANOMALY_EDIT.length())));
@@ -190,8 +187,8 @@ public final class EchelonAdminModule {
         List<AdminPanelRegistry.AdminEntry> active = new ArrayList<>();
         Map<String, AdminPanelRegistry.AdminEntry> all = new java.util.LinkedHashMap<>();
         for (Restriction anomaly : RestrictionService.restrictions(server)) {
-            // Boss encounter areas are managed on the Boss Encounters tab.
-            if (ekuzo.echeloncore.encounter.BossEncounters.ownsAnomaly(anomaly.id())) continue;
+            // Boss encounter areas are managed on CWP's Boss encounters page.
+            if (ekuzo.crazyworldprogression.encounter.BossEncounters.ownsArea(anomaly.id())) continue;
             Restriction.RestrictionState state = anomaly.stateAt(veilLevel);
             AdminPanelRegistry.AdminEntry entry = new AdminPanelRegistry.AdminEntry(anomaly.id().toString(),
                     anomaly.shape().serializedName() + " · " + anomaly.boundaryMode().serializedName() + " · "
@@ -312,7 +309,6 @@ public final class EchelonAdminModule {
                                                           Map<String, String> values) {
         MinecraftServer server = player.level().getServer();
         if (AdminCategories.owns(pageId)) return AdminCategories.action(player, pageId, actionId, values);
-        if (ekuzo.echeloncore.encounter.BossEncounterAdmin.owns(pageId)) return ekuzo.echeloncore.encounter.BossEncounterAdmin.action(player, pageId, actionId, values);
         if (ekuzo.crazyworldprogression.admin.AdminBonusAreaEditor.handles(actionId))
             return ekuzo.crazyworldprogression.admin.AdminBonusAreaEditor.action(player, actionId, values);
         if (actionId.equals("king.appoint")) {

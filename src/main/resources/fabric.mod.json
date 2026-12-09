@@ -25,7 +25,7 @@
   "custom": {
     "crazy-world-progression": {
       "requires_modules": ["mobforge", "world_boundary", "currency", "collectibles", "fletching", "reforge",
-        "equipment", "skill_trees", "random_events", "divine_protection", "accessories"]
+        "equipment", "skill_trees", "random_events", "divine_protection", "accessories", "boss_encounters"]
     }
   }
 }

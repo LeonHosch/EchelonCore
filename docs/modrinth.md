@@ -30,7 +30,7 @@ All of them are animated GeckoLib models, and their abilities are MobForge abili
 
 ## Boss encounters
 
-Admins place boss encounters in the world from the admin panel: an area (sphere, cylinder, cube or pyramid), one or more bosses and the loot pools they pay out.
+Admins place boss encounters in the world from the admin panel (a Crazy World Progression feature that Echelon's bosses are made for): an area (sphere, cylinder, cube or pyramid), one or more bosses and the loot pools they pay out.
 
 - The bosses wake up only when you come close or hit them, each with its own boss bar.
 - Players outside the area cannot hurt them, and nobody can build or break blocks inside.
@@ -88,6 +88,7 @@ Echelon Core is in beta (0.x). Expect changes before 1.0.
 ```markdown
 - Now on Crazy World Progression 0.7.0
 - The Fallen Star event script is written in the new script language
+- Boss encounters moved to Crazy World Progression: create them with `/cwp encounter` or CWP's Boss encounters page (`/encounter` and Echelon's tab are gone). Echelon's bosses and the JourneyMap markers work with them as before. Existing encounters must be created again
 ```
 
 ## Changelog (version 0.6.2)
