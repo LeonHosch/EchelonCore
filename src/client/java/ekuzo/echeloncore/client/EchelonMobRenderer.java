@@ -40,10 +40,13 @@ public final class EchelonMobRenderer<T extends Monster & GeoEntity> extends Geo
             }
         });
         this.shadowRadius = shadowRadius;
-        this.deathFlip = type != EchelonEntities.HOLLOWED_PENITENT;
+        this.deathFlip = type != EchelonEntities.HOLLOWED_PENITENT && type != EchelonEntities.BRAZIER_WITCH;
     }
 
-    /** False for mobs whose death animation shows the death (the Hollowed Penitent kneels and slumps, no flip). */
+    /**
+     * False for mobs whose death animation shows the death (the Hollowed Penitent kneels and slumps, the Brazier
+     * Witch folds into her cloak): no flip.
+     */
     private final boolean deathFlip;
 
     @Override
@@ -75,6 +78,12 @@ public final class EchelonMobRenderer<T extends Monster & GeoEntity> extends Geo
                 context -> new EchelonMobRenderer<>(context, EchelonEntities.VOID_WRAITH, 0.6F));
         EntityRendererRegistry.register(EchelonEntities.HOLLOWED_PENITENT,
                 context -> new EchelonMobRenderer<>(context, EchelonEntities.HOLLOWED_PENITENT, 1.0F));
+        EntityRendererRegistry.register(EchelonEntities.UMBRAL_LICH,
+                context -> new EchelonMobRenderer<>(context, EchelonEntities.UMBRAL_LICH, 0.7F));
+        EntityRendererRegistry.register(EchelonEntities.BRAZIER_WITCH,
+                context -> new EchelonMobRenderer<>(context, EchelonEntities.BRAZIER_WITCH, 1.6F));
+        EntityRendererRegistry.register(EchelonEntities.CINDER_LURKER,
+                context -> new EchelonMobRenderer<>(context, EchelonEntities.CINDER_LURKER, 0.4F));
     }
 
     @Override

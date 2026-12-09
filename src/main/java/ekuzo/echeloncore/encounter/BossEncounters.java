@@ -75,6 +75,11 @@ public final class BossEncounters {
     private static final double HALF_WIDTH = 0.3, HALF_HEIGHT = 0.9;
     /** Blocks past the area's edge a boss may stray before it is put back where it stands. */
     private static final double STRAY = 8.0;
+    /**
+     * Ticks (10 seconds) each player may spend outside the area during one fight, added up over all their trips out
+     * (coming back in does not refill it), before the fight locks them out.
+     */
+    private static final long LEAVE_GRACE_TICKS = 200L;
 
     /** Players inside each encounter's area (for the entry title, and in a fight the ones locked out on leaving). */
     private static final Map<Identifier, Set<UUID>> INSIDE = new HashMap<>();
@@ -88,12 +93,58 @@ public final class BossEncounters {
     private static final Map<UUID, Identifier> BOSSES = new HashMap<>();
     /** Each fighting boss's bar. */
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
+    /** Hostile mobs found in an encounter's area during its fight (summoned adds): like bosses, they drop outside targets. */
+    private static final Map<UUID, Identifier> ADDS = new HashMap<>();
+    /** Ticks each player of a fight has spent outside the area so far; gone when the encounter resets or is cleared. */
+    private static final Map<Identifier, Map<UUID, Long>> LEFT = new HashMap<>();
+    /** Players of each fight who were outside at the last check (for the "back in the arena" message). */
+    private static final Map<Identifier, Set<UUID>> OUTSIDE_NOW = new HashMap<>();
 
     private BossEncounters() { }
+
+    /** Whether this boss's health bar and targets are controlled by an encounter. */
+    public static boolean manages(Mob boss) {
+        return BOSSES.containsKey(boss.getUUID()) || boss.entityTags().contains(TAG);
+    }
+
+    /** A standalone boss may fight normally; encounter bosses only fight players inside an active arena. */
+    public static boolean mayTarget(Mob boss, ServerPlayer player) {
+        Identifier id = BOSSES.get(boss.getUUID());
+        if (id == null) return !boss.entityTags().contains(TAG);
+        MinecraftServer server = boss.level().getServer();
+        if (server == null) return false;
+        Encounter encounter = BossEncounterData.get(server).get(id);
+        Restriction area = area(server, id);
+        return encounter != null && encounter.state == State.ACTIVE && area != null && inside(area, player);
+    }
+
+    /**
+     * True when a boss, or an add it summoned, must not take this target: a player outside the arena, and for bosses
+     * also anyone before the fight starts. Mob.setTarget asks this (see MobTargetMixin), so a target is refused
+     * the moment it is chosen instead of being dropped a tick later.
+     */
+    public static boolean blocksTarget(Mob mob, LivingEntity target) {
+        if (target == null || mob.level().isClientSide()) return false;
+        Identifier id = BOSSES.get(mob.getUUID());
+        boolean boss = id != null;
+        if (!boss) id = ADDS.get(mob.getUUID());
+        if (id == null) return false;
+        MinecraftServer server = mob.level().getServer();
+        if (server == null) return false;
+        Encounter encounter = BossEncounterData.get(server).get(id);
+        Restriction area = area(server, id);
+        if (encounter == null || area == null) return false;
+        if (!inside(area, target)) return true;
+        return boss && encounter.state != State.ACTIVE;
+    }
 
     public static void register() {
         BossEncounterMap.register();
         BossSpawnHelpers.register();
+        // The area plus its protection margin: no block damage (explosions, fire, players) and no natural spawns.
+        ekuzo.crazyworldprogression.worldboundary.restriction.AreaProtection.registerBlockGuard((level, pos) ->
+                inProtectedZone(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
+        ekuzo.crazyworldprogression.worldboundary.restriction.AreaProtection.registerSpawnGuard(BossEncounters::inProtectedZone);
         ServerLifecycleEvents.SERVER_STARTED.register(BossEncounters::started);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             INSIDE.clear();
@@ -102,6 +153,9 @@ public final class BossEncounters {
             DEAD.clear();
             BOSSES.clear();
             BARS.clear();
+            ADDS.clear();
+            LEFT.clear();
+            OUTSIDE_NOW.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             BossEncounterData data = BossEncounterData.get(server);
@@ -125,6 +179,7 @@ public final class BossEncounters {
             if (id != null && source.getEntity() instanceof ServerPlayer && taken > 0) engage(entity.level().getServer(), id);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            ADDS.remove(entity.getUUID());
             Identifier id = BOSSES.remove(entity.getUUID());
             removeBar(entity.getUUID());
             if (id == null) return;
@@ -188,11 +243,40 @@ public final class BossEncounters {
                 Set<UUID> present = PRESENT.computeIfAbsent(encounter.id, id -> new HashSet<>());
                 Set<UUID> now = new HashSet<>();
                 inside.forEach(player -> now.add(player.getUUID()));
-                for (UUID left : List.copyOf(present)) if (!now.contains(left)) lockOut(server, encounter, left);
-                present.retainAll(now);
+                // Someone who steps out has a few seconds in total (all trips out added up) to be back.
+                Map<UUID, Long> outside = LEFT.computeIfAbsent(encounter.id, id -> new HashMap<>());
+                Set<UUID> wasOutside = OUTSIDE_NOW.computeIfAbsent(encounter.id, id -> new HashSet<>());
+                boolean returning = false;
+                for (UUID uuid : List.copyOf(present)) {
+                    if (now.contains(uuid)) {
+                        if (wasOutside.remove(uuid)) {
+                            ServerPlayer back = server.getPlayerList().getPlayer(uuid);
+                            if (back != null) back.sendOverlayMessage(Component.translatableWithFallback(
+                                    "message.echelon-core.encounter.returned", "Back in the arena")
+                                    .withStyle(ChatFormatting.GREEN));
+                        }
+                        continue;
+                    }
+                    ServerPlayer online = server.getPlayerList().getPlayer(uuid);
+                    // The check runs every 5 ticks.
+                    long spent = outside.merge(uuid, 5L, Long::sum);
+                    long remaining = LEAVE_GRACE_TICKS - spent;
+                    if (online == null || remaining <= 0) {
+                        present.remove(uuid);
+                        wasOutside.remove(uuid);
+                        lockOut(server, encounter, uuid);
+                    } else {
+                        returning = true;
+                        wasOutside.add(uuid);
+                        online.sendOverlayMessage(Component.translatableWithFallback(
+                                "message.echelon-core.encounter.leaving",
+                                "Return to the arena: %s s", (remaining + 19L) / 20L).withStyle(ChatFormatting.RED));
+                    }
+                }
                 present.addAll(now);
                 updateBars(level, encounter, inside);
-                if (inside.isEmpty()) reset(server, data, encounter);
+                // The fight only resets once nobody is inside and nobody is still on their way back.
+                if (inside.isEmpty() && !returning) reset(server, data, encounter);
             }
             case CLEARED -> {
                 if (level.getGameTime() < encounter.clearedUntil || !inside.isEmpty()) return;
@@ -293,6 +377,9 @@ public final class BossEncounters {
     /** Everyone may come in again. */
     private static void open(MinecraftServer server, Encounter encounter) {
         RestrictionService.clearPlayerStates(server, areaId(encounter.id));
+        LEFT.remove(encounter.id);
+        OUTSIDE_NOW.remove(encounter.id);
+        ADDS.values().removeIf(encounter.id::equals);
         LOCKED.remove(encounter.id);
         PRESENT.remove(encounter.id);
         DEAD.remove(encounter.id);
@@ -342,6 +429,15 @@ public final class BossEncounters {
      * starts it), and stay in it.
      */
     private static void controlBosses(ServerLevel level, Encounter encounter, Restriction area) {
+        if (encounter.state == State.ACTIVE && level.getGameTime() % 10 == 0) registerAdds(level, encounter, area);
+        // Adds drop targets outside the area too (setTarget already refuses them; this clears older ones).
+        if (encounter.state == State.ACTIVE) {
+            for (var entry : List.copyOf(ADDS.entrySet())) {
+                if (!entry.getValue().equals(encounter.id) || !(level.getEntity(entry.getKey()) instanceof Mob add)) continue;
+                LivingEntity target = add.getTarget();
+                if (target != null && !inside(area, target)) add.setTarget(null);
+            }
+        }
         for (int slot = 0; slot < encounter.spawned.size() && slot < encounter.bosses.size(); slot++) {
             UUID id = encounter.spawned.get(slot);
             if (id == null || !(level.getEntity(id) instanceof Mob mob) || !mob.isAlive()) continue;
@@ -355,6 +451,18 @@ public final class BossEncounters {
                 mob.teleportTo(home.x(), home.y(), home.z());
             }
         }
+    }
+
+    /** Hostile mobs inside the area during the fight that are not bosses: the adds summoned by the bosses. */
+    private static void registerAdds(ServerLevel level, Encounter encounter, Restriction area) {
+        double reach = Math.max(area.sizeX(), Math.max(area.sizeY(), area.sizeZ())) + 2.0;
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(area.centerX() - reach,
+                area.centerY() - reach, area.centerZ() - reach, area.centerX() + reach, area.centerY() + reach,
+                area.centerZ() + reach);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, box, mob -> mob.isAlive()
+                && mob instanceof net.minecraft.world.entity.monster.Enemy
+                && !BOSSES.containsKey(mob.getUUID()) && area.contains(mob.position(), 0.0, 0.0)))
+            ADDS.putIfAbsent(mob.getUUID(), encounter.id);
     }
 
     /** One bar per living boss, shown to the players inside. */
@@ -402,6 +510,25 @@ public final class BossEncounters {
     /** The encounter's area, or null when it (or the encounter) is gone. */
     static Restriction area(MinecraftServer server, Identifier encounterId) {
         return BossEncounterData.get(server).get(encounterId) == null ? null : RestrictionService.get(server, areaId(encounterId));
+    }
+
+    /** True inside any encounter's area grown by its protection margin. */
+    static boolean inProtectedZone(net.minecraft.server.level.ServerLevel level, double x, double y, double z) {
+        MinecraftServer server = level.getServer();
+        Identifier dimension = level.dimension().identifier();
+        Vec3 point = new Vec3(x, y, z);
+        for (Encounter encounter : BossEncounterData.get(server).all().values()) {
+            Restriction area = RestrictionService.get(server, areaId(encounter.id));
+            if (area == null || !area.dimension().equals(dimension)) continue;
+            double margin = Math.max(0.0, encounter.protectionMargin);
+            if (area.contains(point, margin, margin)) return true;
+        }
+        return false;
+    }
+
+    static void setProtectionMargin(MinecraftServer server, Encounter encounter, double margin) {
+        encounter.protectionMargin = margin;
+        BossEncounterData.get(server).changed();
     }
 
     /** True when the entity's body center is inside the area (the same point anomalies test players by). */

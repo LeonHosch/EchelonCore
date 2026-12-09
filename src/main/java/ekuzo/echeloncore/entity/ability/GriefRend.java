@@ -78,11 +78,8 @@ public final class GriefRend implements MobAbility {
             PenitentAbilities.hit(level, mob, victim, damage);
             PenitentAbilities.push(victim, mob.position(), knockback, 0.2);
         }
-        Vec3 forward = Vec3.directionFromRotation(0, mob.getYRot());
-        for (int k = -2; k <= 2; k++) {
-            Vec3 side = forward.yRot((float) Math.toRadians(k * ARC / 5)).scale(2.6);
-            level.sendParticles(ParticleTypes.SWEEP_ATTACK, mob.getX() + side.x, mob.getY() + 1.3, mob.getZ() + side.z, 1, 0, 0, 0, 0);
-        }
+        PenitentFx.send(mob, new PenitentFx(PenitentFx.REND, mob.getId(), share > 1 ? 2 : 1, mob.position(), Vec3.ZERO,
+                mob.getYRot(), 6));
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.2F, 0.5F);
     }
 

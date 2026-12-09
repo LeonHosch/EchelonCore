@@ -34,7 +34,7 @@ Admins place boss encounters in the world from the admin panel: an area (sphere,
 
 - The bosses wake up only when you come close or hit them, each with its own boss bar.
 - Players outside the area cannot hurt them, and nobody can build or break blocks inside.
-- Leave a running fight and the area shuts for you until the encounter resets.
+- Leave a running fight and you may spend 10 seconds outside in total (all trips added up, coming back does not refill it); after that the area shuts for you until the encounter resets. Bosses and the adds they summon only target players inside the area.
 - When nobody is left inside, the bosses reset to full health.
 - Everyone inside when the last boss falls gets the loot; the bosses return after a respawn time.
 - With JourneyMap, encounters you have been near appear on your map with the boss's picture, greyed out with a respawn timer while they are dead.
@@ -74,7 +74,7 @@ Armor sets with their own set effects and models: Pathfinder, Guardian of Life, 
 ## Requirements
 
 - Minecraft 26.2, Fabric Loader 0.19.3+, Fabric API, Java 25
-- [Crazy World Progression](https://modrinth.com/mod/crazy-world-progression) 0.6.0+ and GeckoLib 5.5.5+
+- [Crazy World Progression](https://modrinth.com/mod/crazy-world-progression) 0.7.0+ and GeckoLib 5.5.5+
 - Install on both the server and the client
 - Optional: JourneyMap (encounters, portals and kingdom areas on the map)
 
@@ -83,7 +83,23 @@ Echelon Core is in beta (0.x). Expect changes before 1.0.
 
 ---
 
-## 2. Changelog (version 0.6.0)
+## 2. Changelog (version 0.7.0)
+
+```markdown
+- Now on Crazy World Progression 0.7.0
+- The Fallen Star event script is written in the new script language
+```
+
+## Changelog (version 0.6.2)
+
+```markdown
+- Now on Crazy World Progression 0.6.2
+- New bosses: the Brazier Witch with her Cinder Lurkers, and the Umbral Lich
+- New visual effects for the Hollowed Penitent's abilities
+- Boss encounters and Echelon admin pages: create with just an ID, world suggestions in the area fields
+```
+
+## Changelog (version 0.6.0)
 
 ```markdown
 - Now on Crazy World Progression 0.6.0
@@ -118,9 +134,9 @@ First public release, on Crazy World Progression 0.5.0.
 | Environment | Client and server: required on both |
 | License | MIT |
 | Source | https://github.com/LeonHosch/EchelonCore |
-| Version number | 0.6.0 |
+| Version number | 0.7.0 |
 | Release channel | Beta |
 | Loader | Fabric |
 | Game version | 26.2 |
-| File | `echelon-core-0.6.0.jar` (not the `-sources` jar) |
+| File | `echelon-core-0.7.0.jar` (not the `-sources` jar) |
 | Dependencies | Crazy World Progression (required), Fabric API (required), GeckoLib (required), JourneyMap (optional) |

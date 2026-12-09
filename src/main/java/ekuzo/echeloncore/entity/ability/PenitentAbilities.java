@@ -63,7 +63,8 @@ public final class PenitentAbilities {
     static void stagger(ServerLevel level, Mob mob) {
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.RAVAGER_STUNNED, SoundSource.HOSTILE, 1.4F, 0.5F);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, mob.getX(), mob.getY() + mob.getBbHeight(), mob.getZ(),
-                20, 0.5, 0.3, 0.5, 0.02);
+                3, 0.4, 0.2, 0.4, 0.01);
+        PenitentFx.send(mob, PenitentFx.STAGGER, mob.position(), mob.getBbHeight(), STAGGER_TICKS);
         Busy.start(mob);
         act(mob, HollowedPenitent.STAGGER);
         int[] left = {STAGGER_TICKS};
@@ -128,9 +129,18 @@ public final class PenitentAbilities {
             hit(level, mob, victim, damage);
             push(victim, center, knockback, Math.max(up, 0.25));
         }
-        for (double r = 1.0; r <= radius; r += 1.5) ring(level, center, r, net.minecraft.core.particles.ParticleTypes.SQUID_INK,
-                (int) (r * 6));
+        PenitentFx.send(mob, PenitentFx.SHOCKWAVE, center, (float) radius, 10 + (int) radius);
         return hit;
+    }
+
+    /** Marks a danger zone of {@code radius} around {@code center} that fills up over {@code ticks} (drawn by the client). */
+    static void charge(Mob mob, Vec3 center, double radius, int ticks) {
+        PenitentFx.send(mob, PenitentFx.CHARGE, center, (float) radius, ticks);
+    }
+
+    /** Ends the caster's running effects of this kind on the client (an ability that was broken off). */
+    static void endFx(Mob mob, int kind) {
+        PenitentFx.send(mob, new PenitentFx(PenitentFx.END, mob.getId(), kind, mob.position(), Vec3.ZERO, 0, 0));
     }
 
     /** A flat ring of particles around {@code center}. */

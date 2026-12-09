@@ -34,11 +34,11 @@ public final class EchelonAdminModule {
     private static final String ANOMALY_EDIT = ANOMALIES + "/edit/";
     private static final String ADVANCEMENTS = "advancements";
     private static final List<AdminPanelRegistry.AdminTab> TABS = List.of(
-            new AdminPanelRegistry.AdminTab(KINGDOM, "Kingdom", AdminPanelRegistry.MODERATE),
-            new AdminPanelRegistry.AdminTab(ANOMALIES, "Anomalies", AdminPanelRegistry.BUILD),
-            new AdminPanelRegistry.AdminTab(ekuzo.echeloncore.encounter.BossEncounterAdmin.PAGE, "Boss Encounters", AdminPanelRegistry.BUILD),
-            new AdminPanelRegistry.AdminTab(ADVANCEMENTS, "Advancements", AdminPanelRegistry.LOGS),
-            new AdminPanelRegistry.AdminTab(OVERVIEW, "Echelon status", AdminPanelRegistry.LOGS));
+            new AdminPanelRegistry.AdminTab(KINGDOM, "Kingdom", AdminPanelRegistry.MODERATE, "Players"),
+            new AdminPanelRegistry.AdminTab(ANOMALIES, "Anomalies", AdminPanelRegistry.BUILD, "World"),
+            new AdminPanelRegistry.AdminTab(ekuzo.echeloncore.encounter.BossEncounterAdmin.PAGE, "Boss Encounters", AdminPanelRegistry.BUILD, "Creatures"),
+            new AdminPanelRegistry.AdminTab(ADVANCEMENTS, "Advancements", AdminPanelRegistry.LOGS, "Progression"),
+            new AdminPanelRegistry.AdminTab(OVERVIEW, "Echelon status", AdminPanelRegistry.LOGS, "Server"));
 
     // Prevent construction of the Echelon module registrar.
     private EchelonAdminModule() {
@@ -50,6 +50,35 @@ public final class EchelonAdminModule {
                 EchelonCore.id("admin"), "EchelonCore",
                 "Kingdom leadership, Veil state, anomalies and Echelon progression.",
                 "minecraft:golden_helmet", OVERVIEW, EchelonAdminModule::page, EchelonAdminModule::action, TABS));
+        AdminPanelRegistry.registerBuilderGate(EchelonCore.id("admin"), new WorldBuilderGate());
+    }
+
+    /**
+     * Builders with the world rank (CWP's {@code /cwp builder add <player> world}) may use the Anomalies and Boss
+     * Encounters pages; the Kingdom, Veil, bonus area and Logs pages stay admin-only, and so does everything for
+     * builders without the rank.
+     */
+    private static final class WorldBuilderGate implements AdminPanelRegistry.BuilderGate {
+        private static final String WORLD_RANK = "This needs the world builder rank.";
+
+        @Override
+        public String page(ServerPlayer player, String pageId) {
+            if (!ekuzo.crazyworldprogression.CwpPermissions.isWorldBuilder(player)) return WORLD_RANK;
+            boolean allowed = pageId.equals(ANOMALIES) || pageId.equals(ANOMALY_NEW) || pageId.startsWith(ANOMALY_EDIT)
+                    || ekuzo.echeloncore.encounter.BossEncounterAdmin.owns(pageId)
+                    || pageId.startsWith(AdminCategories.PAGE + "anomaly|");
+            return allowed ? null : "Builders can only use the Build pages.";
+        }
+
+        @Override
+        public String action(ServerPlayer player, String pageId, String actionId, Map<String, String> values) {
+            String page = page(player, pageId);
+            if (page != null) return page;
+            if (actionId.startsWith("king.") || actionId.startsWith("veil.")
+                    || ekuzo.crazyworldprogression.admin.AdminBonusAreaEditor.handles(actionId))
+                return "Builders can only use the Build pages.";
+            return null;
+        }
     }
 
     /** The same entry filed under a section heading. */
@@ -117,7 +146,7 @@ public final class EchelonAdminModule {
                 "Comes from global skill-tree effects; it is not set here.", List.of(),
                 List.of(new AdminPanelRegistry.AdminAction("veil.refresh", "Recalculate", false))));
         AdvancedWorldBoundary.Radii current = AdvancedWorldBoundary.getRadii(server, player.level().dimension().identifier(), level);
-        entries.add(AdminPanelRegistry.AdminEntry.editor("Veil radii", "Add a radius",
+        entries.add(AdminPanelRegistry.AdminEntry.editor("Veil", "Add a radius",
                 "Inner and outer boundary for one world at one Veil level. Saving an existing world and level replaces it.",
                 List.of(new AdminPanelRegistry.AdminField("veil_dimension", "World", "minecraft:overworld",
                                 player.level().dimension().identifier().toString(), 128,
@@ -129,19 +158,26 @@ public final class EchelonAdminModule {
                                 current == null ? "1200" : Double.toString(current.outer()), 12, List.of())),
                 List.of(new AdminPanelRegistry.AdminAction("veil.set_radii", "Add", false))));
         var radii = AdvancedWorldBoundary.configuredRadii(server);
-        if (radii.isEmpty()) entries.add(AdminPanelRegistry.AdminEntry.editor("Veil radii", "No radii",
+        if (radii.isEmpty()) entries.add(AdminPanelRegistry.AdminEntry.editor("Veil", "No radii",
                 "Without a radius a world has no Veil.", List.of(), List.of()));
         radii.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> entries.add(
-                AdminPanelRegistry.AdminEntry.editor("Veil radii", entry.getKey(),
+                AdminPanelRegistry.AdminEntry.editor("Veil", entry.getKey(),
                         "inner " + entry.getValue().inner() + " · outer " + entry.getValue().outer(), List.of(),
                         List.of(new AdminPanelRegistry.AdminAction("veil.remove_radii|" + entry.getKey(), "Delete", true)))));
-        entries.add(AdminPanelRegistry.AdminEntry.editor("Veil", "Anomalies with collision",
+        // Right after the Veil level.
+        entries.add(2, AdminPanelRegistry.AdminEntry.editor("Veil", "Anomalies with collision",
                 RestrictionService.solidRestrictionCount(server) + " push players out right now", List.of(), List.of()));
         // CWP's divine fields: the kingdom's safe havens.
         entries.addAll(ekuzo.crazyworldprogression.admin.AdminBonusAreaEditor.entries(player,
                 "Kingdom areas", "Kingdom area level"));
         return new AdminPanelRegistry.AdminPage(KINGDOM, "Kingdom", "King, the Veil and Kingdom areas", TABS, entries,
-                AdminPanelRegistry.PageLayout.EDITOR);
+                AdminPanelRegistry.PageLayout.EDITOR).withEditorTabs(
+                AdminPanelRegistry.tab("kingdom", "King and Veil", AdminPanelRegistry.card("King", 0, 0, 6, 4),
+                        AdminPanelRegistry.card("Veil", 0, 4, 6, 16)),
+                AdminPanelRegistry.tab("areas", "Kingdom areas", AdminPanelRegistry.card("Kingdom areas", 0, 0, 3, 7),
+                        AdminPanelRegistry.card("Kingdom areas at spawn", 3, 0, 3, 10),
+                        AdminPanelRegistry.card("Kingdom areas outposts", 0, 7, 3, 13),
+                        AdminPanelRegistry.card("Kingdom areas bonuses", 3, 10, 3, 10)));
     }
 
     // List every placed anomaly, its current state, and a confirmed removal control.
@@ -176,23 +212,13 @@ public final class EchelonAdminModule {
     }
 
     private static AdminPanelRegistry.AdminPage newAnomalyPage(ServerPlayer player) {
+        // Only the ID: the anomaly starts as an 8-block sphere around you, shaped in its editor right after.
         List<AdminPanelRegistry.AdminEntry> rows = List.of(
-                editor("Identity", "New anomaly", "Unique namespaced ID.",
-                        List.of(text("anomaly_id", "ID", "echeloncore:new_anomaly", 128),
-                                text("dimension", "World", player.level().dimension().identifier().toString(), 128)),
-                        List.of()),
-                editor("Geometry", "Shape and center", "Center defaults to your current position.",
-                        List.of(select("shape", "Shape", "sphere", List.of("sphere", "cylinder", "pyramid", "cube")),
-                                text("center_x", "X", Double.toString(player.getX()), 32),
-                                text("center_y", "Y", Double.toString(player.getY()), 32),
-                                text("center_z", "Z", Double.toString(player.getZ()), 32)), List.of()),
-                editor("Geometry", "Size", "Sphere and cylinder use X as radius.",
-                        List.of(text("size_x", "X / radius", "8", 32), text("size_y", "Y", "8", 32),
-                                text("size_z", "Z", "8", 32)), List.of()),
-                editor("Actions", "Create", "Creates a level-zero solid opaque state.", List.of(),
+                editor("Anomaly", "New anomaly", "Unique namespaced ID. Shape, place and size are set in its editor.",
+                        List.of(text("anomaly_id", "ID", "echeloncore:new_anomaly", 128)),
                         List.of(AdminPanelRegistry.AdminAction.wide("anomaly.create", "Create anomaly", false),
                                 AdminPanelRegistry.AdminAction.navigate("Back", ANOMALIES))));
-        return new AdminPanelRegistry.AdminPage(ANOMALY_NEW, "Create anomaly", "Persistent Veil geometry",
+        return new AdminPanelRegistry.AdminPage(ANOMALY_NEW, "Create anomaly", "",
                 TABS, rows, AdminPanelRegistry.PageLayout.EDITOR);
     }
 
@@ -202,7 +228,9 @@ public final class EchelonAdminModule {
         List<AdminPanelRegistry.AdminEntry> rows = new ArrayList<>();
         rows.add(editor("Identity", "Anomaly", "ID cannot change after creation.",
                 List.of(AdminPanelRegistry.AdminField.readOnly("anomaly_id", "ID", id.toString()),
-                        text("dimension", "World", anomaly.dimension().toString(), 128)), List.of()));
+                        new AdminPanelRegistry.AdminField("dimension", "World", "", anomaly.dimension().toString(), 128,
+                                player.level().getServer().levelKeys().stream()
+                                        .map(key -> key.identifier().toString()).sorted().toList())), List.of()));
         rows.add(editor("Geometry", "Shape and center", "Coordinates can be adjusted precisely.",
                 List.of(select("shape", "Shape", anomaly.shape().serializedName(),
                                 List.of("sphere", "cylinder", "pyramid", "cube")),
@@ -245,7 +273,11 @@ public final class EchelonAdminModule {
         rows.add(editor("Actions", "Delete", "Permanently remove this anomaly.", List.of(),
                 List.of(new AdminPanelRegistry.AdminAction("anomaly.delete", "Delete anomaly", true))));
         return new AdminPanelRegistry.AdminPage(ANOMALY_EDIT + id, "Edit Veil anomaly", id.toString(), TABS,
-                rows, AdminPanelRegistry.PageLayout.EDITOR);
+                rows, AdminPanelRegistry.PageLayout.EDITOR).withEditorTabs(
+                AdminPanelRegistry.tab("general", "General", AdminPanelRegistry.card("Identity", 0, 0, 6, 5),
+                        AdminPanelRegistry.card("Geometry", 0, 5, 6, 8), AdminPanelRegistry.card("Danger zone", 3, 15, 3, 5)),
+                AdminPanelRegistry.tab("states", "Veil states (" + anomaly.states().size() + ")",
+                        AdminPanelRegistry.card("Veil states", 0, 0, 6, 20)));
     }
 
     private static AdminPanelRegistry.AdminEntry editor(String section, String title, String detail,
@@ -292,10 +324,19 @@ public final class EchelonAdminModule {
         }
         if (actionId.equals("anomaly.create")) {
             Identifier id = Identifier.parse(values.get("anomaly_id").trim());
-            Restriction anomaly = new Restriction(id, Identifier.parse(values.get("dimension").trim()),
-                    Restriction.Shape.parse(values.get("shape")), number(values, "center_x"),
-                    number(values, "center_y"), number(values, "center_z"), number(values, "size_x"),
-                    number(values, "size_y"), number(values, "size_z"), Restriction.BoundaryMode.KEEP_OUT,
+            Map<String, String> created = new java.util.HashMap<>(values);
+            created.putIfAbsent("dimension", player.level().dimension().identifier().toString());
+            created.putIfAbsent("shape", "sphere");
+            created.putIfAbsent("center_x", Double.toString(player.getBlockX() + 0.5));
+            created.putIfAbsent("center_y", Double.toString(player.getBlockY()));
+            created.putIfAbsent("center_z", Double.toString(player.getBlockZ() + 0.5));
+            created.putIfAbsent("size_x", "8");
+            created.putIfAbsent("size_y", "8");
+            created.putIfAbsent("size_z", "8");
+            Restriction anomaly = new Restriction(id, Identifier.parse(created.get("dimension").trim()),
+                    Restriction.Shape.parse(created.get("shape")), number(created, "center_x"),
+                    number(created, "center_y"), number(created, "center_z"), number(created, "size_x"),
+                    number(created, "size_y"), number(created, "size_z"), Restriction.BoundaryMode.KEEP_OUT,
                     List.of(new Restriction.RestrictionState(0, Restriction.Collision.SOLID,
                             Restriction.Visibility.OPAQUE, Restriction.BlockInteraction.AUTOMATIC)));
             RestrictionService.create(server, anomaly);

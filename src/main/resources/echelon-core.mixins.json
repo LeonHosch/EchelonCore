@@ -6,6 +6,7 @@
     "ArrowDamageMixin",
     "FireworkDamageMixin",
     "LivingEntityBlockMixin",
+    "MobTargetMixin",
     "ServerAdvancementManagerMixin"
   ],
   "client": [

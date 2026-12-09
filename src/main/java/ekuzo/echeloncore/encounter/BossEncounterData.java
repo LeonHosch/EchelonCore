@@ -50,6 +50,8 @@ final class BossEncounterData extends SavedData {
         static final int DEFAULT_RESPAWN_SECONDS = 1800;
         /** Blocks from a boss within which a player starts the fight. */
         static final double DEFAULT_AGGRO_RADIUS = 12.0;
+        /** Extra blocks around the area that are protected too and where no mob spawns by itself. */
+        static final double DEFAULT_PROTECTION_MARGIN = 8.0;
         static final Codec<Encounter> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Identifier.CODEC.fieldOf("id").forGetter(e -> e.id),
                 Codec.STRING.optionalFieldOf("name", "").forGetter(e -> e.name),
@@ -60,7 +62,8 @@ final class BossEncounterData extends SavedData {
                 Codec.STRING.optionalFieldOf("state", "idle").forGetter(e -> e.state.serializedName()),
                 Codec.STRING.listOf().optionalFieldOf("spawned", List.of()).forGetter(e -> e.spawned.stream()
                         .map(id -> id == null ? "" : id.toString()).toList()),
-                Codec.LONG.optionalFieldOf("cleared_until", 0L).forGetter(e -> e.clearedUntil)
+                Codec.LONG.optionalFieldOf("cleared_until", 0L).forGetter(e -> e.clearedUntil),
+                Codec.DOUBLE.optionalFieldOf("protection_margin", DEFAULT_PROTECTION_MARGIN).forGetter(e -> e.protectionMargin)
         ).apply(instance, Encounter::new));
 
         final Identifier id;
@@ -76,13 +79,17 @@ final class BossEncounterData extends SavedData {
         final List<UUID> spawned;
         /** Game time a cleared encounter's bosses may come back. */
         long clearedUntil;
+        /** Blocks beyond the area that stay protected and free of natural mob spawns. */
+        double protectionMargin;
 
         Encounter(Identifier id, String name) {
-            this(id, name, List.of(), List.of(), DEFAULT_RESPAWN_SECONDS, DEFAULT_AGGRO_RADIUS, "idle", List.of(), 0L);
+            this(id, name, List.of(), List.of(), DEFAULT_RESPAWN_SECONDS, DEFAULT_AGGRO_RADIUS, "idle", List.of(), 0L,
+                    DEFAULT_PROTECTION_MARGIN);
         }
 
         private Encounter(Identifier id, String name, List<Boss> bosses, List<Identifier> lootPools, int respawnSeconds,
-                          double aggroRadius, String state, List<String> spawned, long clearedUntil) {
+                          double aggroRadius, String state, List<String> spawned, long clearedUntil,
+                          double protectionMargin) {
             this.id = id;
             this.name = name;
             this.bosses = new ArrayList<>(bosses);
@@ -93,6 +100,7 @@ final class BossEncounterData extends SavedData {
             this.spawned = new ArrayList<>();
             for (String uuid : spawned) this.spawned.add(uuid.isEmpty() ? null : UUID.fromString(uuid));
             this.clearedUntil = clearedUntil;
+            this.protectionMargin = protectionMargin;
             fitSpawned();
         }
 

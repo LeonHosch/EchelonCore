@@ -59,6 +59,8 @@ public final class VoidLunge implements MobAbility {
                     path[0] = mob.position();
                     path[1] = victim.position();
                     level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 0.5F, 0.4F);
+                    PenitentFx.send(mob, PenitentFx.LANDING, path[1], (float) RADIUS, FLIGHT);
+                    PenitentFx.send(mob, PenitentFx.TRAIL, mob.position(), 0, FLIGHT + 4);
                 }
                 return false;
             }
@@ -71,7 +73,6 @@ public final class VoidLunge implements MobAbility {
             mob.setDeltaMovement(next.subtract(mob.position()));
             mob.hurtMarked = true;
             mob.resetFallDistance();
-            if (t % 2 == 0) level.sendParticles(ParticleTypes.SQUID_INK, mob.getX(), mob.getY() + 1, mob.getZ(), 3, 0.3, 0.4, 0.3, 0.01);
             if (t < 4 || t < FLIGHT && !mob.onGround()) return false;
             mob.setDeltaMovement(0, mob.getDeltaMovement().y, 0);
             finish(mob);
@@ -89,7 +90,7 @@ public final class VoidLunge implements MobAbility {
     private static void slam(ServerLevel level, Mob mob) {
         float damage = (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
         PenitentAbilities.shockwave(level, mob, mob.position(), RADIUS, damage, 0.9, 0.5);
-        level.sendParticles(ParticleTypes.EXPLOSION, mob.getX(), mob.getY() + 0.3, mob.getZ(), 2, 0.6, 0.1, 0.6, 0);
+        level.sendParticles(ParticleTypes.SQUID_INK, mob.getX(), mob.getY() + 0.3, mob.getZ(), 4, 0.6, 0.1, 0.6, 0.03);
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.HOSTILE, 1.4F, 0.6F);
     }
 

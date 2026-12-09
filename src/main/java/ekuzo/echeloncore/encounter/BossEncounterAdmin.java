@@ -20,6 +20,8 @@ import java.util.Map;
 import static ekuzo.crazyworldprogression.admin.AdminPanelRegistry.Tone.DANGER;
 import static ekuzo.crazyworldprogression.admin.AdminPanelRegistry.Tone.GOOD;
 import static ekuzo.crazyworldprogression.admin.AdminPanelRegistry.Tone.NORMAL;
+import static ekuzo.crazyworldprogression.admin.AdminPanelRegistry.card;
+import static ekuzo.crazyworldprogression.admin.AdminPanelRegistry.tab;
 
 /**
  * The Boss Encounters tab of Echelon's admin panel: create and manage every encounter (the same settings as
@@ -56,23 +58,24 @@ public final class BossEncounterAdmin {
 
     private static AdminPanelRegistry.AdminPage creator(ServerPlayer player, List<AdminPanelRegistry.AdminTab> tabs) {
         List<AdminPanelRegistry.AdminEntry> rows = new ArrayList<>();
-        rows.add(AdminPanelRegistry.AdminEntry.editor("Identity", "New boss encounter", "The ID cannot change later; the name is shown to players.",
-                List.of(text("encounter_id", "ID", "new_encounter", 64), text("name", "Display name", "", 64)), List.of()));
-        rows.addAll(areaRows(player.level().dimension().identifier().toString(), "sphere", player.position(), 24, 16, 24, false));
-        rows.add(AdminPanelRegistry.AdminEntry.editor("Actions", "Create", "Bosses and loot pools are added on the next page.",
-                List.of(), List.of(AdminPanelRegistry.AdminAction.wide("encounter.create", "Create encounter", false),
+        // Only the ID: name, area (a sphere around you to start), bosses and loot are set in its editor.
+        rows.add(AdminPanelRegistry.AdminEntry.editor("Encounter", "New boss encounter",
+                "The ID cannot change later. Everything else is set on the next page.",
+                List.of(text("encounter_id", "ID", "new_encounter", 64)),
+                List.of(AdminPanelRegistry.AdminAction.wide("encounter.create", "Create encounter", false),
                         AdminPanelRegistry.AdminAction.navigate("Back", PAGE))));
-        return new AdminPanelRegistry.AdminPage(NEW, "Create boss encounter", "Area centered on you by default", tabs, rows,
+        return new AdminPanelRegistry.AdminPage(NEW, "Create boss encounter", "", tabs, rows,
                 AdminPanelRegistry.PageLayout.EDITOR);
     }
 
     /** Shape, size and center fields (sphere and cylinder use X as their radius). */
     private static List<AdminPanelRegistry.AdminEntry> areaRows(String dimension, String shape, Vec3 center,
-                                                               double sizeX, double sizeY, double sizeZ, boolean here) {
+                                                               double sizeX, double sizeY, double sizeZ, boolean here,
+                                                               List<String> worlds) {
         return List.of(
                 AdminPanelRegistry.AdminEntry.editor("Area", "Shape and center", "Players inside this area take part in the fight.",
                         List.of(AdminPanelRegistry.AdminField.select("shape", "Shape", shape, SHAPES),
-                                text("dimension", "World", dimension, 128),
+                                new AdminPanelRegistry.AdminField("dimension", "World", "", dimension, 128, worlds),
                                 text("center_x", "X", format(center.x), 32), text("center_y", "Y", format(center.y), 32),
                                 text("center_z", "Z", format(center.z), 32)),
                         here ? List.of(new AdminPanelRegistry.AdminAction("encounter.here", "Use my position", false)) : List.of()),
@@ -90,13 +93,20 @@ public final class BossEncounterAdmin {
         rows.add(AdminPanelRegistry.AdminEntry.editor("Encounter", encounter.state.serializedName(),
                 BossEncounters.present(id) + " in the fight · " + BossEncounters.locked(id) + " locked out",
                 List.of(AdminPanelRegistry.AdminField.readOnly("encounter_id", "ID", id.toString()),
-                        text("name", "Display name", encounter.name, 64),
-                        text("aggro", "Aggro radius (blocks from a boss)", format(encounter.aggroRadius), 10),
-                        text("respawn", "Respawn after clear (seconds)", Integer.toString(encounter.respawnSeconds), 10)),
+                        text("name", "Display name", encounter.name, 64)),
+                List.of()));
+        rows.add(AdminPanelRegistry.AdminEntry.editor("Timers and radii", "Timers and radii",
+                "Aggro: blocks from a boss. Protection: extra blocks around the area without block damage or mob "
+                        + "spawns. Respawn: seconds after a clear.",
+                List.of(text("aggro", "Aggro radius", format(encounter.aggroRadius), 10),
+                        text("protection", "Protection radius", format(encounter.protectionMargin), 10),
+                        text("respawn", "Respawn after clear (s)", Integer.toString(encounter.respawnSeconds), 10)),
                 List.of()));
         if (area != null) rows.addAll(areaRows(area.dimension().toString(), area.shape().serializedName(),
-                new Vec3(area.centerX(), area.centerY(), area.centerZ()), area.sizeX(), area.sizeY(), area.sizeZ(), true));
-        else rows.addAll(areaRows(player.level().dimension().identifier().toString(), "sphere", player.position(), 24, 16, 24, true));
+                new Vec3(area.centerX(), area.centerY(), area.centerZ()), area.sizeX(), area.sizeY(), area.sizeZ(), true,
+                worlds(player)));
+        else rows.addAll(areaRows(player.level().dimension().identifier().toString(), "sphere", player.position(), 24, 16, 24,
+                true, worlds(player)));
         rows.add(AdminPanelRegistry.AdminEntry.editor("Encounter", "Save", "Saves the name, timers and area (changing the area resets a fight).",
                 List.of(), List.of(AdminPanelRegistry.AdminAction.wide("encounter.save", "Save", false))));
         for (int i = 0; i < encounter.bosses.size(); i++) {
@@ -127,7 +137,12 @@ public final class BossEncounterAdmin {
         rows.add(AdminPanelRegistry.AdminEntry.editor("Actions", "Delete", "Removes the encounter, its area and its bosses.",
                 List.of(), List.of(new AdminPanelRegistry.AdminAction("encounter.delete", "Delete encounter", true))));
         return new AdminPanelRegistry.AdminPage(EDIT + id, "Edit boss encounter", encounter.displayName(), tabs, rows,
-                AdminPanelRegistry.PageLayout.EDITOR);
+                AdminPanelRegistry.PageLayout.EDITOR).withEditorTabs(
+                tab("general", "General", card("Encounter", 0, 0, 6, 5), card("Timers and radii", 0, 5, 6, 6),
+                        card("Danger zone", 3, 14, 3, 6)),
+                tab("area", "Area", card("Area", 0, 0, 6, 8)),
+                tab("bosses", "Bosses (" + encounter.bosses.size() + ")", card("Bosses", 0, 0, 6, 20)),
+                tab("loot", "Loot (" + encounter.lootPools.size() + ")", card("Loot pools", 0, 0, 6, 20)));
     }
 
     public static AdminPanelRegistry.ActionResult action(ServerPlayer player, String pageId, String actionId,
@@ -139,9 +154,18 @@ public final class BossEncounterAdmin {
             Identifier id = BossEncounterCommands.parseId(raw);
             if (BossEncounters.get(server, id) != null) return AdminPanelRegistry.ActionResult.failure("Encounter " + id + " already exists");
             String name = values.getOrDefault("name", "").trim();
-            BossEncounters.create(server, id, name.isEmpty() ? raw : name, Identifier.parse(values.get("dimension").trim()),
-                    Restriction.Shape.parse(values.get("shape")), center(values), number(values, "size_x"),
-                    number(values, "size_y"), sizeZ(values));
+            Map<String, String> created = new java.util.HashMap<>(values);
+            created.putIfAbsent("dimension", player.level().dimension().identifier().toString());
+            created.putIfAbsent("shape", "sphere");
+            created.putIfAbsent("center_x", Double.toString(player.getBlockX() + 0.5));
+            created.putIfAbsent("center_y", Double.toString(player.getBlockY()));
+            created.putIfAbsent("center_z", Double.toString(player.getBlockZ() + 0.5));
+            created.putIfAbsent("size_x", "24");
+            created.putIfAbsent("size_y", "16");
+            created.putIfAbsent("size_z", "24");
+            BossEncounters.create(server, id, name.isEmpty() ? raw : name, Identifier.parse(created.get("dimension").trim()),
+                    Restriction.Shape.parse(created.get("shape")), center(created), number(created, "size_x"),
+                    number(created, "size_y"), sizeZ(created));
             return AdminPanelRegistry.ActionResult.success("Created encounter " + id, EDIT + id);
         }
         if (!pageId.startsWith(EDIT)) return AdminPanelRegistry.ActionResult.failure("Unknown encounter action: " + actionId);
@@ -153,8 +177,11 @@ public final class BossEncounterAdmin {
                 BossEncounters.setName(server, encounter, values.getOrDefault("name", encounter.name));
                 double aggro = number(values, "aggro");
                 int respawn = Integer.parseInt(values.getOrDefault("respawn", Integer.toString(encounter.respawnSeconds)).trim());
-                if (aggro < 0 || respawn < 0) return AdminPanelRegistry.ActionResult.failure("Aggro radius and respawn time cannot be negative");
+                double protection = values.containsKey("protection") ? number(values, "protection") : encounter.protectionMargin;
+                if (aggro < 0 || respawn < 0 || protection < 0 || protection > 256)
+                    return AdminPanelRegistry.ActionResult.failure("Aggro radius and respawn time cannot be negative, protection radius is 0 to 256");
                 BossEncounters.setAggroRadius(server, encounter, aggro);
+                BossEncounters.setProtectionMargin(server, encounter, protection);
                 BossEncounters.setRespawn(server, encounter, respawn);
                 boolean here = actionId.equals("encounter.here");
                 BossEncounters.setArea(server, encounter, here ? player.level().dimension().identifier()
@@ -217,6 +244,11 @@ public final class BossEncounterAdmin {
         double value = Double.parseDouble(values.getOrDefault(key, "").trim());
         if (!Double.isFinite(value)) throw new IllegalArgumentException("Not a number: " + key);
         return value;
+    }
+
+    /** Every loaded world, as suggestions for the World field. */
+    private static List<String> worlds(ServerPlayer player) {
+        return player.level().getServer().levelKeys().stream().map(key -> key.identifier().toString()).sorted().toList();
     }
 
     private static AdminPanelRegistry.AdminField text(String id, String label, String value, int length) {

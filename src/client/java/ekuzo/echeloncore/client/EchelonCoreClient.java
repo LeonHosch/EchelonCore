@@ -20,6 +20,9 @@ public final class EchelonCoreClient implements ClientModInitializer {
         ekuzo.crazyworldprogression.client.style.PanelStyle.set(new MedievalPanelStyle());
         UnicornBoostClient.register();
         VoidBeamRenderer.register();
+        UmbralLichFxRenderer.register();
+        BrazierWitchFxRenderer.register();
+        PenitentFxRenderer.register();
         EncounterMapClient.register();
         ekuzo.crazyworldprogression.client.CwpClientSettings.setMenuTitle(
                 net.minecraft.network.chat.Component.translatable("menu.echelon-core.settings"));

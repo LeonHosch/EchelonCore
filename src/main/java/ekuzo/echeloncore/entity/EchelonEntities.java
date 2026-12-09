@@ -62,6 +62,20 @@ public final class EchelonEntities {
             EntityType.Builder.of(HollowedPenitent::new, MobCategory.MONSTER).sized(1.4F, 3.2F).eyeHeight(2.7F)
                     .clientTrackingRange(10));
     public static final Item HOLLOWED_PENITENT_SPAWN_EGG = spawnEgg("hollowed_penitent_spawn_egg", HOLLOWED_PENITENT);
+    /** The Umbral Lich: a hooded caster with a caged-orb staff that throws withering shadow bolts. */
+    public static final EntityType<UmbralLich> UMBRAL_LICH = register("umbral_lich",
+            EntityType.Builder.of(UmbralLich::new, MobCategory.MONSTER).sized(0.8F, 3.0F).eyeHeight(2.6F)
+                    .clientTrackingRange(10));
+    public static final Item UMBRAL_LICH_SPAWN_EGG = spawnEgg("umbral_lich_spawn_egg", UMBRAL_LICH);
+    /** The Brazier Witch: a towering many-armed hag with a chained brazier, and the lurkers under her cloak. */
+    public static final EntityType<BrazierWitch> BRAZIER_WITCH = register("brazier_witch",
+            EntityType.Builder.of(BrazierWitch::new, MobCategory.MONSTER).sized(2.0F, 4.7F).eyeHeight(3.6F).fireImmune()
+                    .clientTrackingRange(10));
+    public static final EntityType<CinderLurker> CINDER_LURKER = register("cinder_lurker",
+            EntityType.Builder.of(CinderLurker::new, MobCategory.MONSTER).sized(0.6F, 1.2F).eyeHeight(1.0F).fireImmune()
+                    .noSave().clientTrackingRange(10));
+    public static final Item BRAZIER_WITCH_SPAWN_EGG = spawnEgg("brazier_witch_spawn_egg", BRAZIER_WITCH);
+    public static final Item CINDER_LURKER_SPAWN_EGG = spawnEgg("cinder_lurker_spawn_egg", CINDER_LURKER);
 
     private EchelonEntities() { }
 
@@ -76,7 +90,13 @@ public final class EchelonEntities {
         FabricDefaultAttributeRegistry.register(FALSEKIN, Falsekin.createAttributes());
         FabricDefaultAttributeRegistry.register(VOID_WRAITH, VoidWraith.createAttributes());
         FabricDefaultAttributeRegistry.register(HOLLOWED_PENITENT, HollowedPenitent.createAttributes());
+        FabricDefaultAttributeRegistry.register(UMBRAL_LICH, UmbralLich.createAttributes());
+        FabricDefaultAttributeRegistry.register(BRAZIER_WITCH, BrazierWitch.createAttributes());
+        FabricDefaultAttributeRegistry.register(CINDER_LURKER, CinderLurker.createAttributes());
         VoidWraith.registerPayload();
+        UmbralLich.registerPayload();
+        BrazierWitch.registerPayload();
+        ekuzo.echeloncore.entity.ability.PenitentFx.register();
         VoidWraith.registerStunCrash();
         UnbearableHeat.register();
         FallenStar.register();
@@ -105,6 +125,9 @@ public final class EchelonEntities {
             output.accept(FALSEKIN_SPAWN_EGG);
             output.accept(VOID_WRAITH_SPAWN_EGG);
             output.accept(HOLLOWED_PENITENT_SPAWN_EGG);
+            output.accept(UMBRAL_LICH_SPAWN_EGG);
+            output.accept(BRAZIER_WITCH_SPAWN_EGG);
+            output.accept(CINDER_LURKER_SPAWN_EGG);
         });
     }
 

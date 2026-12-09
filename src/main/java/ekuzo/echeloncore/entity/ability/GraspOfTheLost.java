@@ -48,6 +48,9 @@ public final class GraspOfTheLost implements MobAbility {
         Busy.start(mob);
         PenitentAbilities.act(mob, HollowedPenitent.REACH);
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_TENDRIL_CLICKS, SoundSource.HOSTILE, 1.5F, 0.5F);
+        if (target.isAlive()) PenitentAbilities.face(mob, target.position());
+        PenitentFx.send(mob, new PenitentFx(PenitentFx.REACH, mob.getId(), 0, mob.position(),
+                new Vec3(GRAB_ARC / 2, GRAB_REACH + mob.getBbWidth() / 2, 0), mob.getYRot(), TELL));
         int[] ticks = {0};
         EchelonTasks.everyTick(() -> {
             if (!mob.isAlive()) {
@@ -57,8 +60,6 @@ public final class GraspOfTheLost implements MobAbility {
             Busy.holdStill(mob);
             ticks[0]++;
             if (ticks[0] <= AIM_LOCK && target.isAlive()) PenitentAbilities.face(mob, target.position());
-            Vec3 hand = hand(mob);
-            if (ticks[0] % 2 == 0) level.sendParticles(ParticleTypes.SQUID_INK, hand.x, hand.y, hand.z, 2, 0.15, 0.15, 0.15, 0.01);
             if (ticks[0] < TELL) return false;
             LivingEntity held = grabbed(level, mob, target);
             if (held == null) {
@@ -89,6 +90,7 @@ public final class GraspOfTheLost implements MobAbility {
         Interrupt.watch(mob);
         Vec3 spot = held.position();
         level.playSound(null, held.getX(), held.getY(), held.getZ(), SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.HOSTILE, 1.2F, 0.6F);
+        PenitentFx.send(mob, new PenitentFx(PenitentFx.HOLD, mob.getId(), held.getId(), hand(mob), Vec3.ZERO, 0, HOLD + 2));
         int[] ticks = {0};
         EchelonTasks.everyTick(() -> {
             ticks[0]++;
@@ -110,8 +112,7 @@ public final class GraspOfTheLost implements MobAbility {
             held.hurtMarked = true;
             if (ticks[0] % 10 == 0) {
                 PenitentAbilities.hit(level, mob, held, DAMAGE);
-                level.sendParticles(ParticleTypes.SQUID_INK, held.getX(), held.getY() + held.getBbHeight() * 0.6, held.getZ(),
-                        6, 0.25, 0.3, 0.25, 0.02);
+                PenitentFx.send(mob, PenitentFx.BURST, held.position().add(0, held.getBbHeight() * 0.6, 0), 0.8F, 6);
             }
             return false;
         });
@@ -122,6 +123,8 @@ public final class GraspOfTheLost implements MobAbility {
     }
 
     private static void finish(Mob mob) {
+        PenitentAbilities.endFx(mob, PenitentFx.HOLD);
+        PenitentAbilities.endFx(mob, PenitentFx.REACH);
         Busy.end(mob);
         Interrupt.stop(mob);
         PenitentAbilities.act(mob, HollowedPenitent.NONE);

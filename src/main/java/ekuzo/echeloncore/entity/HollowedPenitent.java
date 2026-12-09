@@ -232,9 +232,7 @@ public class HollowedPenitent extends Monster implements GeoEntity {
             tickPhases(level);
             tickWeeping(level);
             tickSorrow(level);
-            if (anguish() > 0 && tickCount % 10 == 0)
-                level.sendParticles(ANGUISH_GLOW, getX(), getY() + getBbHeight() * 0.75, getZ(), anguish() * 3, 0.5, 0.4, 0.5, 0.01);
-        }
+       }
         // While an ability holds him in place the client would never turn his body: keep body and head on his facing.
         else if (action() != NONE) {
             setYBodyRot(getYRot());
@@ -253,14 +251,14 @@ public class HollowedPenitent extends Monster implements GeoEntity {
             level.playSound(null, getX(), getY(), getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 2.0F, 0.5F);
             level.playSound(null, getX(), getY(), getZ(), SoundEvents.SCULK_BLOCK_BREAK, SoundSource.HOSTILE, 2.0F, 0.5F);
             Vec3 maw = maw();
-            level.sendParticles(TAR, maw.x, maw.y, maw.z, 60, 0.4, 0.4, 0.4, 0.05);
-            level.sendParticles(ParticleTypes.SQUID_INK, maw.x, maw.y, maw.z, 30, 0.3, 0.3, 0.3, 0.08);
+            level.sendParticles(ParticleTypes.SQUID_INK, maw.x, maw.y, maw.z, 5, 0.3, 0.3, 0.3, 0.06);
+            ekuzo.echeloncore.entity.ability.PenitentFx.send(this, ekuzo.echeloncore.entity.ability.PenitentFx.BURST, maw, 1.8F, 16);
             PenitentAbilities.transition(level, this, MAW_OPEN, 40);
         } else if (phase() == 1 && health <= SORROW_HEALTH) {
             this.entityData.set(PHASE, 2);
             this.sorrowTicks = 0;
             level.playSound(null, getX(), getY(), getZ(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.HOSTILE, 1.0F, 0.5F);
-            level.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 1.5, getZ(), 80, 1.0, 1.2, 1.0, 0.1);
+            ekuzo.echeloncore.entity.ability.PenitentFx.send(this, ekuzo.echeloncore.entity.ability.PenitentFx.BURST, position().add(0, 1.6, 0), 3.5F, 20);
         }
     }
 
@@ -271,8 +269,7 @@ public class HollowedPenitent extends Monster implements GeoEntity {
     private void tickWeeping(ServerLevel level) {
         if (tickCount % 4 == 0) {
             Vec3 maw = maw();
-            level.sendParticles(TAR, maw.x, maw.y, maw.z, 1, 0.08, 0.02, 0.08, 0);
-            level.sendParticles(ParticleTypes.FALLING_OBSIDIAN_TEAR, maw.x, maw.y - 0.1, maw.z, 1, 0.05, 0, 0.05, 0);
+           level.sendParticles(ParticleTypes.FALLING_OBSIDIAN_TEAR, maw.x, maw.y - 0.1, maw.z, 1, 0.05, 0, 0.05, 0);
         }
         LivingEntity target = getTarget();
         if (target == null || !target.isAlive()) return;
@@ -286,11 +283,7 @@ public class HollowedPenitent extends Monster implements GeoEntity {
         int[] ticks = {0};
         EchelonTasks.everyTick(() -> {
             if (++ticks[0] > POOL_TICKS) return true;
-            if (ticks[0] % 4 == 0) {
-                level.sendParticles(TAR, at.x, at.y + 0.05, at.z, 10, POOL_RADIUS * 0.5, 0.01, POOL_RADIUS * 0.5, 0);
-                level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 0.1, at.z, 2, POOL_RADIUS * 0.4, 0.02, POOL_RADIUS * 0.4, 0.005);
-            }
-            if (ticks[0] % 10 != 0) return false;
+           if (ticks[0] % 10 != 0) return false;
             for (Player player : level.getEntitiesOfClass(Player.class, new AABB(at, at).inflate(POOL_RADIUS, 1.5, POOL_RADIUS),
                     player -> player.isAlive() && !player.isSpectator() && player.position().multiply(1, 0, 1)
                             .distanceTo(at.multiply(1, 0, 1)) <= POOL_RADIUS)) {
@@ -305,10 +298,11 @@ public class HollowedPenitent extends Monster implements GeoEntity {
     private void tickSorrow(ServerLevel level) {
         if (phase() < 2) return;
         sorrowTicks++;
-        if (sorrowTicks == SORROW_INTERVAL - SORROW_CHARGE)
+        if (sorrowTicks == SORROW_INTERVAL - SORROW_CHARGE) {
             level.playSound(null, getX(), getY(), getZ(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 1.0F, 0.5F);
-        if (sorrowTicks > SORROW_INTERVAL - SORROW_CHARGE && sorrowTicks < SORROW_INTERVAL && sorrowTicks % 3 == 0)
-            PenitentAbilities.ring(level, position(), SORROW_RADIUS, ParticleTypes.REVERSE_PORTAL, 24);
+            ekuzo.echeloncore.entity.ability.PenitentFx.send(this, ekuzo.echeloncore.entity.ability.PenitentFx.CHARGE,
+                    position(), (float) SORROW_RADIUS, SORROW_CHARGE);
+        }
         if (sorrowTicks < SORROW_INTERVAL) return;
         sorrowTicks = 0;
         PenitentAbilities.shockwave(level, this, position(), SORROW_RADIUS, SORROW_DAMAGE, 0.7, 0);

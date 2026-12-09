@@ -43,6 +43,7 @@ public final class TearlessMourning implements MobAbility {
         Interrupt.watch(mob);
         PenitentAbilities.act(mob, HollowedPenitent.MOURNING);
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.HOSTILE, 2.0F, 0.5F);
+        PenitentFx.send(mob, PenitentFx.MOURN, mob.position(), mob.getBbHeight(), DURATION);
         int[] ticks = {0};
         EchelonTasks.everyTick(() -> {
             if (!mob.isAlive()) {
@@ -54,13 +55,13 @@ public final class TearlessMourning implements MobAbility {
             if (Interrupt.broken(mob, BREAK)) {
                 finish(mob);
                 if (mob instanceof HollowedPenitent penitent) penitent.addAnguish(-1);
+                PenitentAbilities.endFx(mob, PenitentFx.MOURN);
                 PenitentAbilities.stagger(level, mob);
                 return true;
             }
             // Dry sobs: a choked breath with every heave of the shoulders, and not one tear.
             if (ticks[0] % 20 == 5) level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_NEARBY_CLOSE,
                     SoundSource.HOSTILE, 0.9F, 0.5F);
-            if (ticks[0] % 5 == 0) level.sendParticles(ParticleTypes.ASH, mob.getX(), mob.getY() + 1.6, mob.getZ(), 4, 0.3, 0.2, 0.3, 0);
             if (ticks[0] < DURATION) return false;
             Interrupt.stop(mob);
             snap(level, mob);
@@ -73,7 +74,8 @@ public final class TearlessMourning implements MobAbility {
         PenitentAbilities.act(mob, HollowedPenitent.ANGUISH);
         if (mob instanceof HollowedPenitent penitent) penitent.addAnguish(1);
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_AGITATED, SoundSource.HOSTILE, 2.0F, 0.5F);
-        level.sendParticles(ParticleTypes.SQUID_INK, mob.getX(), mob.getY() + 2.2, mob.getZ(), 40, 0.6, 0.5, 0.6, 0.06);
+        level.sendParticles(ParticleTypes.SQUID_INK, mob.getX(), mob.getY() + 2.2, mob.getZ(), 4, 0.5, 0.4, 0.5, 0.04);
+        PenitentFx.send(mob, PenitentFx.BURST, mob.position().add(0, 2.2, 0), 2.6F, 14);
         int[] left = {SNAP};
         EchelonTasks.everyTick(() -> {
             if (!mob.isAlive() || --left[0] <= 0) {

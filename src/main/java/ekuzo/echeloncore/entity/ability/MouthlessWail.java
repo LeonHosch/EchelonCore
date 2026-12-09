@@ -51,6 +51,7 @@ public final class MouthlessWail implements MobAbility {
         PenitentAbilities.act(mob, HollowedPenitent.WAIL);
         // The tell: no scream, only a deep, choked intake of breath.
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_SNIFF, SoundSource.HOSTILE, 1.5F, 0.4F);
+        PenitentAbilities.charge(mob, mob.position(), RADIUS, WIND_UP);
         int[] ticks = {0};
         EchelonTasks.everyTick(() -> {
             if (!mob.isAlive()) {
@@ -61,13 +62,12 @@ public final class MouthlessWail implements MobAbility {
             ticks[0]++;
             if (Interrupt.broken(mob, BREAK)) {
                 finish(mob);
+                PenitentAbilities.endFx(mob, PenitentFx.CHARGE);
                 PenitentAbilities.stagger(level, mob);
                 return true;
             }
-            if (ticks[0] % 6 == 0) {
+            if (ticks[0] % 6 == 0)
                 level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.8F, 0.5F);
-                PenitentAbilities.ring(level, mob.position(), RADIUS * ticks[0] / WIND_UP, ParticleTypes.SQUID_INK, 20);
-            }
             if (ticks[0] < WIND_UP) return false;
             finish(mob);
             release(level, mob);
@@ -82,7 +82,7 @@ public final class MouthlessWail implements MobAbility {
         }
         // Silent: only the air shuddering.
         level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 0.25F, 0.3F);
-        level.sendParticles(ParticleTypes.SONIC_BOOM, mob.getX(), mob.getEyeY(), mob.getZ(), 1, 0, 0, 0, 0);
+        PenitentFx.send(mob, PenitentFx.BURST, mob.position().add(0, mob.getEyeHeight(), 0), 2.2F, 12);
     }
 
     private static void finish(Mob mob) {
