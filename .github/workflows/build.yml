@@ -1,0 +1,38 @@
+# Builds the project and runs its tests on every push and pull request. CrazyWorldProgression and EchelonCore are
+# checked out side by side, as on the developer machine: EchelonCore's Gradle build includes ../CrazyWorldProgression,
+# and some CWP tests read EchelonCore's content.
+
+name: build
+on: [pull_request, push]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout EchelonCore
+        uses: actions/checkout@v6
+        with:
+          path: EchelonCore
+      - name: checkout CrazyWorldProgression
+        uses: actions/checkout@v6
+        with:
+          repository: LeonHosch/CrazyWorldProgression
+          path: CrazyWorldProgression
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        working-directory: EchelonCore
+        run: chmod +x ./gradlew
+      - name: build
+        working-directory: EchelonCore
+        run: ./gradlew build
+      - name: capture build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Artifacts
+          path: EchelonCore/build/libs/
