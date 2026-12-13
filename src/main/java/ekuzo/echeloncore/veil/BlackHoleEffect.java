@@ -14,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * echeloncore:black_hole for CWP's visual effects (NPCs appearing and vanishing, play_effect in scripts): a dark core
+ * echelon-core:black_hole for CWP's visual effects (NPCs appearing and vanishing, play_effect in scripts): a dark core
  * opens at chest height, a ring of void particles spirals into it for {@link #DURATION} ticks, then it collapses with a
  * flash. An NPC appears or vanishes as it collapses. Only particles and sounds; nothing is pulled or hurt.
  * Settings: radius (ring size, default 2.5), count (ring particles per tick, default 14), sound (the opening sound).
  */
 public final class BlackHoleEffect implements VisualEffects.Effect {
-    public static final String ID = "echeloncore:black_hole";
+    public static final String ID = "echelon-core:black_hole";
     static final int DURATION = 30;
     private static final List<Hole> HOLES = new ArrayList<>();
 
