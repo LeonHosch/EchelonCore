@@ -41,6 +41,8 @@ public final class EchelonCore implements ModInitializer {
         ekuzo.echeloncore.item.EchelonItems.register();
         ekuzo.echeloncore.block.EchelonBlocks.register();
         ekuzo.echeloncore.entity.EchelonEntities.register();
+        // An effect for NPCs appearing and vanishing and for scripts (play_effect), registered with CWP.
+        ekuzo.echeloncore.veil.BlackHoleEffect.register();
         ekuzo.echeloncore.balance.VanillaWeapons.register();
         // CWP's reforging (Enchanting by default) is called Soulforging in Echelon; its proficiency is Soulweaving.
         ekuzo.crazyworldprogression.reforge.ReforgeBranding.set(new ekuzo.crazyworldprogression.reforge.ReforgeBranding(
