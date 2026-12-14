@@ -30,7 +30,7 @@ import java.util.stream.Stream;
  *   <li>CWP's map layers (roads, the route, quests) in ink and parchment colors with a sealed scroll as quest icon;</li>
  *   <li>a JourneyMap UI theme "Echelon" (toolbars, buttons, minimap frames), made from one of JourneyMap's own
  *       themes on this computer with every color and image turned into Echelon's dark oak, gold and parchment. It is
- *       made once per version in journeymap/icon/theme/Echelon, set as the default theme and made the active theme
+ *       made once per version in journeymap/icon/theme/echelon, set as the default theme and made the active theme
  *       each time a world is joined (see {@link #forceTheme()});</li>
  *   <li>a dark oak frame with gold trim and corner studs around the fullscreen map.</li>
  * </ul>
@@ -38,8 +38,13 @@ import java.util.stream.Stream;
  */
 final class EchelonMapLook {
     static final String THEME = "Echelon";
+    /**
+     * The theme's folder. JourneyMap makes resource locations from it (journeymap:theme/&lt;folder&gt;/...), and those
+     * only allow lowercase letters: a folder "Echelon" breaks its images and buttons.
+     */
+    static final String DIRECTORY = "echelon";
     /** Raise to make the theme again (after changing how it is made). */
-    private static final int THEME_VERSION = 1;
+    private static final int THEME_VERSION = 3;
     private static final int OAK_DARK = 0xFF2A1A0E, OAK = 0xFF4A2F18, OAK_LIGHT = 0xFF6B4423;
     private static final int GOLD = 0xFFC9A227, GOLD_DARK = 0xFF7A5E14;
     /** Light to dark: what JourneyMap's colors and images are mapped onto, by brightness. */
@@ -115,7 +120,7 @@ final class EchelonMapLook {
     private static synchronized void makeTheme() {
         if (MADE.get()) return;
         Path themes = FabricLoader.getInstance().getGameDir().resolve("journeymap").resolve("icon").resolve("theme");
-        Path target = themes.resolve(THEME);
+        Path target = themes.resolve(DIRECTORY);
         Path marker = target.resolve(".echelon-version");
         try {
             if (Files.isRegularFile(marker) && Files.readString(marker).trim().equals(String.valueOf(THEME_VERSION))) {
@@ -124,6 +129,9 @@ final class EchelonMapLook {
             }
             Path source = sourceTheme(themes);
             if (source == null) return;
+            // Version 1 used the folder "Echelon", which JourneyMap cannot load (same folder on Windows).
+            Path legacy = themes.resolve(THEME);
+            if (Files.exists(legacy)) deleteTree(legacy);
             if (Files.exists(target)) deleteTree(target);
             Files.createDirectories(target);
             try (Stream<Path> files = Files.walk(source)) {
@@ -147,9 +155,10 @@ final class EchelonMapLook {
                     }
                 }
             }
+            fillGaps(themes, source, target);
             Path defaults = themes.resolve("default.theme.config");
-            if (!Files.exists(defaults))
-                Files.writeString(defaults, "{\n  \"directory\": \"" + THEME + "\",\n  \"filename\": \"" + THEME
+            if (!Files.exists(defaults) || Files.readString(defaults).contains("\"" + THEME + "\""))
+                Files.writeString(defaults, "{\n  \"directory\": \"" + DIRECTORY + "\",\n  \"filename\": \"" + THEME
                         + "\",\n  \"name\": \"" + THEME + "\"\n}\n", StandardCharsets.UTF_8);
             Files.writeString(marker, String.valueOf(THEME_VERSION));
             MADE.set(true);
@@ -182,7 +191,9 @@ final class EchelonMapLook {
             properties.getClass().getMethod("save").invoke(properties);
             EchelonCore.LOGGER.info("Made {} the active JourneyMap theme", THEME);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
-            EchelonCore.LOGGER.warn("Could not make {} the active JourneyMap theme: {}", THEME, exception.toString());
+            Throwable cause = exception instanceof java.lang.reflect.InvocationTargetException invocation
+                    && invocation.getCause() != null ? invocation.getCause() : exception;
+            EchelonCore.LOGGER.warn("Could not make {} the active JourneyMap theme: {}", THEME, cause.toString());
             writeThemeName();
         }
     }
@@ -207,13 +218,39 @@ final class EchelonMapLook {
         return config.replaceFirst("(\"themeName\"\\s*:\\s*)\"[^\"]*\"", "$1\"" + THEME + "\"");
     }
 
+    /**
+     * Images the source theme lacks (the Victorian theme has no icon/server.png, for one) taken from JourneyMap's other
+     * themes, recolored the same way, so JourneyMap finds every image it asks for.
+     */
+    private static void fillGaps(Path themes, Path source, Path target) throws IOException {
+        List<Path> others;
+        try (Stream<Path> folders = Files.list(themes)) {
+            others = folders.filter(Files::isDirectory).filter(folder -> !folder.equals(source))
+                    .filter(folder -> !folder.getFileName().toString().equalsIgnoreCase(DIRECTORY))
+                    .filter(EchelonMapLook::hasThemeFile).sorted().toList();
+        }
+        for (Path other : others) {
+            try (Stream<Path> files = Files.walk(other)) {
+                for (Path file : files.filter(Files::isRegularFile).toList()) {
+                    if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")) continue;
+                    Path out = target.resolve(other.relativize(file).toString());
+                    if (Files.exists(out)) continue;
+                    BufferedImage image = ImageIO.read(file.toFile());
+                    if (image == null) continue;
+                    Files.createDirectories(out.getParent());
+                    ImageIO.write(recolor(image), "png", out.toFile());
+                }
+            }
+        }
+    }
+
     /** One of JourneyMap's themes to start from: a Victorian one if there is one (closest to medieval), else any. */
     private static Path sourceTheme(Path themes) throws IOException {
         if (!Files.isDirectory(themes)) return null;
         List<Path> candidates;
         try (Stream<Path> folders = Files.list(themes)) {
             candidates = folders.filter(Files::isDirectory)
-                    .filter(folder -> !folder.getFileName().toString().equals(THEME))
+                    .filter(folder -> !folder.getFileName().toString().equalsIgnoreCase(DIRECTORY))
                     .filter(EchelonMapLook::hasThemeFile)
                     .sorted(Comparator.comparing((Path folder) -> !folder.getFileName().toString().toLowerCase(Locale.ROOT)
                             .contains("victorian")).thenComparing(folder -> folder.getFileName().toString()))
@@ -233,7 +270,7 @@ final class EchelonMapLook {
     /** The source theme's definition with Echelon's name and folder, and every color mapped onto Echelon's colors. */
     static String themeJson(String json, String sourceFolder) {
         String out = json.replaceAll("\"name\"\\s*:\\s*\"[^\"]*\"", "\"name\": \"" + THEME + "\"")
-                .replaceAll("\"directory\"\\s*:\\s*\"[^\"]*\"", "\"directory\": \"" + THEME + "\"")
+                .replaceAll("\"directory\"\\s*:\\s*\"[^\"]*\"", "\"directory\": \"" + DIRECTORY + "\"")
                 .replaceAll("\"author\"\\s*:\\s*\"[^\"]*\"", "\"author\": \"Echelon (from " + sourceFolder.replace("\"", "") + ")\"");
         Matcher matcher = COLOR.matcher(out);
         StringBuilder result = new StringBuilder();
