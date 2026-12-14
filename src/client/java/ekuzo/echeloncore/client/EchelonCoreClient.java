@@ -34,6 +34,8 @@ public final class EchelonCoreClient implements ClientModInitializer {
             var center = dimension == net.minecraft.world.level.Level.OVERWORLD ? level.getRespawnData().pos() : net.minecraft.core.BlockPos.ZERO;
             return new ekuzo.crazyworldprogression.client.map.MapData.Fog(center.getX() + 0.5, center.getZ() + 0.5, radii.inner());
         });
+        // Map layers in Echelon's colors and the medieval JourneyMap theme.
+        EchelonMapLook.register();
         VeilRenderer.register();
         VeilAnomalyRenderer.register();
         SanctuaryTooltip.initialize();
