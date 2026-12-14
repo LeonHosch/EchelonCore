@@ -31,7 +31,8 @@ import java.util.stream.Stream;
  *   <li>a JourneyMap UI theme "Echelon" (toolbars, buttons, minimap frames), made from one of JourneyMap's own
  *       themes on this computer with every color and image turned into Echelon's dark oak, gold and parchment. It is
  *       made once per version in journeymap/icon/theme/echelon, set as the default theme and made the active theme
- *       each time a world is joined (see {@link #forceTheme()});</li>
+ *       each time a world is joined and while playing (see {@link #forceTheme()}; the fullscreen map's theme button,
+ *       a square minimap and parchment map colors: {@link EchelonJourneyMap});</li>
  *   <li>a dark oak frame with gold trim and corner studs around the fullscreen map.</li>
  * </ul>
  * Without JourneyMap only the colors are set (they are unused then).
@@ -53,6 +54,10 @@ final class EchelonMapLook {
             {0x7A, 0x5E, 0x14}, {0xC9, 0xA2, 0x27}, {0xD2, 0xBB, 0x86}, {0xF0, 0xE2, 0xBE}};
     private static final Pattern COLOR = Pattern.compile("#([0-9a-fA-F]{6})");
     private static final AtomicBoolean MADE = new AtomicBoolean();
+    private static final java.util.Set<net.minecraft.client.gui.screens.Screen> FRAMED =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** Set after setting the theme failed once: no more warnings or config writes for this session. */
+    private static boolean forceFailed;
 
     private EchelonMapLook() { }
 
@@ -73,12 +78,16 @@ final class EchelonMapLook {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> makeThemeLater(null));
         // On joining a world Echelon is made the active theme again, also when the player picked another one.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> makeThemeLater(client));
+        // AFTER_INIT runs again on every resize: the frame is hooked once per screen.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!screen.getClass().getName().startsWith("journeymap.client.ui.fullscreen.")) return;
+            if (!screen.getClass().getName().equals("journeymap.client.ui.fullscreen.Fullscreen") || !FRAMED.add(screen)) return;
             ScreenEvents.afterExtract(screen).register((shown, graphics, mouseX, mouseY, delta) ->
                     frame(graphics, shown.width, shown.height));
         });
+        EchelonJourneyMap.register();
     }
+
+    static boolean themeMade() { return MADE.get(); }
 
     /** The oak frame around the fullscreen map. */
     private static void frame(GuiGraphicsExtractor graphics, int width, int height) {
@@ -176,7 +185,8 @@ final class EchelonMapLook {
      * then saved so the choice stays. All by reflection, so nothing breaks when JourneyMap is missing or different;
      * if it fails, the name is written into JourneyMap's config file for the next start.
      */
-    private static void forceTheme() {
+    static void forceTheme() {
+        if (forceFailed) return;
         try {
             Class<?> loader = Class.forName("journeymap.client.io.ThemeLoader");
             Object current = loader.getMethod("getCurrentTheme").invoke(null);
@@ -190,10 +200,12 @@ final class EchelonMapLook {
             Object properties = journeyMap.getClass().getMethod("getCoreProperties").invoke(journeyMap);
             properties.getClass().getMethod("save").invoke(properties);
             EchelonCore.LOGGER.info("Made {} the active JourneyMap theme", THEME);
+            return;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
             Throwable cause = exception instanceof java.lang.reflect.InvocationTargetException invocation
                     && invocation.getCause() != null ? invocation.getCause() : exception;
             EchelonCore.LOGGER.warn("Could not make {} the active JourneyMap theme: {}", THEME, cause.toString());
+            forceFailed = true;
             writeThemeName();
         }
     }
