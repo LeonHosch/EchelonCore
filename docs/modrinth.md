@@ -74,7 +74,7 @@ Armor sets with their own set effects and models: Pathfinder, Guardian of Life, 
 ## Requirements
 
 - Minecraft 26.2, Fabric Loader 0.19.3+, Fabric API, Java 25
-- [Crazy World Progression](https://modrinth.com/mod/crazy-world-progression) 0.7.0+ and GeckoLib 5.5.5+
+- [Crazy World Progression](https://modrinth.com/mod/crazy-world-progression) 0.7.1+ and GeckoLib 5.5.5+
 - Install on both the server and the client
 - Optional: JourneyMap (encounters, portals and kingdom areas on the map)
 
@@ -83,7 +83,16 @@ Echelon Core is in beta (0.x). Expect changes before 1.0.
 
 ---
 
-## 2. Changelog (version 0.7.0)
+## 2. Changelog (version 0.7.1)
+
+```markdown
+- Now on Crazy World Progression 0.7.1
+- Own JourneyMap theme "Echelon", drawn entirely by Echelon; set once, then the player's choice stays (no forced minimap shape or size, no parchment recoloring)
+- Oak and gold toolbar for CWP's map layer toggles, with an Anomalies layer
+- The guide arrow's shading follows the arrow, not the light
+```
+
+## Changelog (version 0.7.0)
 
 ```markdown
 - Now on Crazy World Progression 0.7.0
@@ -135,9 +144,9 @@ First public release, on Crazy World Progression 0.5.0.
 | Environment | Client and server: required on both |
 | License | MIT |
 | Source | https://github.com/LeonHosch/EchelonCore |
-| Version number | 0.7.0 |
+| Version number | 0.7.1 |
 | Release channel | Beta |
 | Loader | Fabric |
 | Game version | 26.2 |
-| File | `echelon-core-0.7.0.jar` (not the `-sources` jar) |
+| File | `echelon-core-0.7.1.jar` (not the `-sources` jar) |
 | Dependencies | Crazy World Progression (required), Fabric API (required), GeckoLib (required), JourneyMap (optional) |
