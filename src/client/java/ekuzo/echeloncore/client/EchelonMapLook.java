@@ -42,7 +42,7 @@ final class EchelonMapLook {
      * Raise to make the theme again (after changing how it is made). Versions 1 to 3 were recolored copies of another
      * theme; version 4 and later are Echelon's own and replace those files completely.
      */
-    private static final int THEME_VERSION = 4;
+    private static final int THEME_VERSION = 5;
     private static final int OAK_DARK = 0xFF2A1A0E, OAK = 0xFF4A2F18, OAK_LIGHT = 0xFF6B4423;
     private static final int GOLD = 0xFFC9A227, GOLD_DARK = 0xFF7A5E14;
     private static final AtomicBoolean MADE = new AtomicBoolean();
@@ -50,6 +50,8 @@ final class EchelonMapLook {
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** Set after setting the theme failed once: no more warnings or config writes for this session. */
     private static boolean forceFailed;
+    /** Set when the theme's files were written this session: JourneyMap may hold the old ones and must reload. */
+    private static volatile boolean reloadPending;
 
     private EchelonMapLook() { }
 
@@ -66,7 +68,8 @@ final class EchelonMapLook {
         MapStyle.labelBackground = 0x2A1A0E;
         MapStyle.labelBackgroundOpacity = 0.75F;
         if (!FabricLoader.getInstance().isModLoaded("journeymap")) return;
-        // JourneyMap unpacks its own themes on its first start, so this is tried again when a world is joined.
+        // Written right away, before JourneyMap first loads its theme; tried again when a world is joined.
+        makeTheme();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> makeThemeLater(null));
         // On joining a world Echelon is made the active theme again, also when the player picked another one.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> makeThemeLater(client));
@@ -139,6 +142,7 @@ final class EchelonMapLook {
                         + "\",\n  \"name\": \"" + THEME + "\"\n}\n", StandardCharsets.UTF_8);
             Files.writeString(marker, String.valueOf(THEME_VERSION));
             MADE.set(true);
+            reloadPending = true;
             EchelonCore.LOGGER.info("Made the Echelon JourneyMap theme");
         } catch (IOException | RuntimeException exception) {
             EchelonCore.LOGGER.warn("Could not make the Echelon JourneyMap theme: {}", exception.toString());
@@ -158,7 +162,14 @@ final class EchelonMapLook {
         try {
             Class<?> loader = Class.forName("journeymap.client.io.ThemeLoader");
             Object current = loader.getMethod("getCurrentTheme").invoke(null);
-            if (current != null && THEME.equals(current.getClass().getField("name").get(current))) return;
+            boolean reload = reloadPending;
+            if (!reload && current != null && THEME.equals(current.getClass().getField("name").get(current))) return;
+            if (reload) {
+                // Drop the images JourneyMap loaded from the old files, so the new ones are read.
+                Class<?> cache = Class.forName("journeymap.client.texture.TextureCache");
+                cache.getMethod("purgeThemeImages", java.util.Map.class).invoke(null, cache.getField("themeImages").get(null));
+                reloadPending = false;
+            }
             Object theme = loader.getMethod("getThemeByName", String.class).invoke(null, THEME);
             // Unknown names give JourneyMap's default theme back.
             if (theme == null || !THEME.equals(theme.getClass().getField("name").get(theme)))

@@ -29,6 +29,8 @@ import java.util.function.Consumer;
 final class EchelonMapTheme {
     /** Prefix of the square minimap's frame images (minimap/square/&lt;prefix&gt;top.png, ...). */
     private static final String SQUARE_PREFIX = "echelon_";
+    /** Depth of the square minimap's frame images in pixels (drawn at half that in GUI pixels). */
+    private static final int FRAME = 14;
     private static final Color INK = new Color(0x2A1A0E), OAK_DARK = new Color(0x341F10), OAK = new Color(0x4A2F18),
             OAK_LIGHT = new Color(0x6B4423), GOLD = new Color(0xC9A227), GOLD_DARK = new Color(0x7A5E14),
             GOLD_PALE = new Color(0xF4E08A), PARCHMENT = new Color(0xE6D3A3), PARCHMENT_DARK = new Color(0xC9B07A);
@@ -86,14 +88,14 @@ final class EchelonMapTheme {
         circle.put("mask512", image(512, 512));
         circle.put("rotates", false);
         Map<String, Object> square = minimapSpec(SQUARE_PREFIX);
-        square.put("topLeft", image(12, 12));
-        square.put("top", image(1, 12));
-        square.put("topRight", image(12, 12));
-        square.put("right", image(12, 1));
-        square.put("bottomRight", image(12, 12));
-        square.put("bottom", image(1, 12));
-        square.put("bottomLeft", image(12, 12));
-        square.put("left", image(12, 1));
+        square.put("topLeft", image(FRAME / 2, FRAME / 2));
+        square.put("top", image(1, FRAME / 2));
+        square.put("topRight", image(FRAME / 2, FRAME / 2));
+        square.put("right", image(FRAME / 2, 1));
+        square.put("bottomRight", image(FRAME / 2, FRAME / 2));
+        square.put("bottom", image(1, FRAME / 2));
+        square.put("bottomLeft", image(FRAME / 2, FRAME / 2));
+        square.put("left", image(FRAME / 2, 1));
         theme.put("minimap", map("circle", circle, "square", square));
         return new GsonBuilder().setPrettyPrinting().create().toJson(theme);
     }
@@ -234,13 +236,13 @@ final class EchelonMapTheme {
     }
 
     /**
-     * A piece of the square minimap frame (24 pixels deep): from the outside in a dark edge, oak with a light top
-     * line, then gold trim next to the map; gold studs in the corners.
+     * A piece of the square minimap frame ({@link #FRAME} pixels deep): from the outside in a dark edge, oak with a
+     * light top line, then gold trim next to the map; small gold studs in the corners.
      */
     static BufferedImage frame(String edge) {
         boolean corner = edge.length() > 6 && !edge.equals("bottom");
-        int width = corner || edge.equals("left") || edge.equals("right") ? 24 : 1;
-        int height = corner || edge.equals("top") || edge.equals("bottom") ? 24 : 1;
+        int width = corner || edge.equals("left") || edge.equals("right") ? FRAME : 1;
+        int height = corner || edge.equals("top") || edge.equals("bottom") ? FRAME : 1;
         boolean top = edge.startsWith("top"), bottom = edge.startsWith("bottom");
         boolean left = edge.endsWith("left"), right = edge.endsWith("right");
         return paint(width, height, g -> {
@@ -255,24 +257,24 @@ final class EchelonMapTheme {
                     g.fillRect(x, y, 1, 1);
                 }
             if (corner) {
-                double cx = left ? 9 : 15, cy = top ? 9 : 15;
+                double cx = left ? 5 : FRAME - 5, cy = top ? 5 : FRAME - 5;
                 g.setColor(GOLD_DARK);
-                g.fill(new Ellipse2D.Double(cx - 5, cy - 5, 10, 10));
+                g.fill(new Ellipse2D.Double(cx - 3.5, cy - 3.5, 7, 7));
                 g.setColor(GOLD);
-                g.fill(new Ellipse2D.Double(cx - 4, cy - 4, 8, 8));
+                g.fill(new Ellipse2D.Double(cx - 2.5, cy - 2.5, 5, 5));
                 g.setColor(GOLD_PALE);
-                g.fill(new Ellipse2D.Double(cx - 3, cy - 3, 3, 3));
+                g.fill(new Ellipse2D.Double(cx - 2, cy - 2, 2, 2));
             }
         });
     }
 
     private static Color frameColor(int depth) {
-        if (depth < 2) return INK;
-        if (depth < 3) return OAK_LIGHT;
-        if (depth < 16) return depth % 5 == 0 ? OAK_DARK : OAK;
-        if (depth < 18) return INK;
-        if (depth < 21) return GOLD;
-        if (depth < 22) return GOLD_PALE;
+        if (depth < 1) return INK;
+        if (depth < 2) return OAK_LIGHT;
+        if (depth < 8) return depth == 5 ? OAK_DARK : OAK;
+        if (depth < 9) return INK;
+        if (depth < 11) return GOLD;
+        if (depth < 12) return GOLD_PALE;
         return GOLD_DARK;
     }
 

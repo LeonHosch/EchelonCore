@@ -19,8 +19,8 @@ import java.util.Set;
  * <ul>
  *   <li>Echelon stays the active UI theme: it is checked every few seconds and set again when something else was
  *       picked (JourneyMap's options screen still lists themes);</li>
- *   <li>minimaps are small and square: round ones become square ({@code MiniMapProperties.shape}; rectangles are
- *       left as they are) and a size above {@value #MAX_MINIMAP_PERCENT}% of the screen height
+ *   <li>minimaps are small and square: round and rectangular ones become square ({@code MiniMapProperties.shape})
+ *       and a size above {@value #MAX_MINIMAP_PERCENT}% of the screen height
  *       ({@code MiniMapProperties.sizePercent}) is set to {@value #MINIMAP_PERCENT}% (JourneyMap's own buttons on the
  *       fullscreen map are replaced by CWP's layer toggles, see CWP's JourneyMapToolbar);</li>
  *   <li>the map's terrain colors become old parchment: JourneyMap colors blocks and biomes from palettes (its default
@@ -57,7 +57,7 @@ final class EchelonJourneyMap {
         });
     }
 
-    /** Both of JourneyMap's minimap presets become square (if round) and small. */
+    /** Both of JourneyMap's minimap presets become square (equal sides) and small. */
     private static void smallSquareMinimaps() {
         try {
             Object journeyMap = Class.forName("journeymap.client.JourneymapClient").getMethod("getInstance").invoke(null);
@@ -70,7 +70,7 @@ final class EchelonJourneyMap {
                 boolean presetChanged = false;
                 Object field = properties.getClass().getField("shape").get(properties);
                 Object shape = field.getClass().getMethod("get").invoke(field);
-                if (shape != null && ((Enum<?>) shape).name().equals("Circle")) {
+                if (shape != null && !((Enum<?>) shape).name().equals("Square")) {
                     field.getClass().getMethod("set", Object.class).invoke(field, enumConstant(shapes, "Square"));
                     presetChanged = true;
                 }
