@@ -36,6 +36,7 @@ public final class EchelonCoreClient implements ClientModInitializer {
         });
         // Map layers in Echelon's colors and the medieval JourneyMap theme.
         EchelonMapLook.register();
+        EchelonMapLayers.register();
         // The guide arrow as a golden compass needle in an oak rim, with a parchment distance plate.
         EchelonCompassArrow.register();
         VeilRenderer.register();

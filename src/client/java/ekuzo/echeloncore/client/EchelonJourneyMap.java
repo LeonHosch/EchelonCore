@@ -3,19 +3,15 @@ package ekuzo.echeloncore.client;
 import ekuzo.echeloncore.EchelonCore;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 
 /**
  * Keeps JourneyMap in Echelon's look while playing. JourneyMap is only reached by reflection (it is optional), and
@@ -23,8 +19,10 @@ import java.util.WeakHashMap;
  * <ul>
  *   <li>Echelon stays the active UI theme: it is checked every few seconds and set again when something else was
  *       picked (JourneyMap's options screen still lists themes);</li>
- *   <li>the fullscreen map's "UI theme" button ({@code Fullscreen.buttonTheme}) is hidden;</li>
- *   <li>round minimaps are made square ({@code MiniMapProperties.shape}; rectangles are left as they are);</li>
+ *   <li>minimaps are small and square: round ones become square ({@code MiniMapProperties.shape}; rectangles are
+ *       left as they are) and a size above {@value #MAX_MINIMAP_PERCENT}% of the screen height
+ *       ({@code MiniMapProperties.sizePercent}) is set to {@value #MINIMAP_PERCENT}% (JourneyMap's own buttons on the
+ *       fullscreen map are replaced by CWP's layer toggles, see CWP's JourneyMapToolbar);</li>
  *   <li>the map's terrain colors become old parchment: JourneyMap colors blocks and biomes from palettes (its default
  *       palette made from the textures, overridden by journeymap/colorpalette.json, the "global" palette). Every
  *       block and biome color of the default palette is copied into the global palette mapped onto ink and parchment
@@ -36,11 +34,11 @@ final class EchelonJourneyMap {
     /** Name of the global palette this mod writes; another name means it was not made by Echelon. */
     static final String PALETTE_NAME = "Echelon parchment 1";
     private static final int CHECK_TICKS = 100;
-    private static final Set<Screen> HOOKED = Collections.newSetFromMap(new WeakHashMap<>());
+    /** Minimap size in percent of the screen height: larger ones are made this small. */
+    static final int MINIMAP_PERCENT = 18, MAX_MINIMAP_PERCENT = 20;
     private static final Set<String> WARNED = new java.util.HashSet<>();
     /** The palette is checked every this many checks (new blocks and biomes JourneyMap met since get parchment too). */
     private static final int PALETTE_EVERY = 6;
-    private static Field themeButton;
     private static int ticks, checks;
 
     private EchelonJourneyMap() { }
@@ -54,33 +52,13 @@ final class EchelonJourneyMap {
             if (client.level == null || ++ticks < CHECK_TICKS) return;
             ticks = 0;
             if (EchelonMapLook.themeMade()) EchelonMapLook.forceTheme();
-            squareMinimaps();
+            smallSquareMinimaps();
             if (checks++ % PALETTE_EVERY == 0) parchmentPalette();
         });
-        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!screen.getClass().getName().equals("journeymap.client.ui.fullscreen.Fullscreen") || !HOOKED.add(screen)) return;
-            ScreenEvents.beforeExtract(screen).register((shown, graphics, mouseX, mouseY, delta) -> hideThemeButton(shown));
-        });
     }
 
-    /** Hides the fullscreen map's theme button (JourneyMap shows it again whenever it lays out its toolbars). */
-    private static void hideThemeButton(Screen fullscreen) {
-        try {
-            if (themeButton == null) {
-                themeButton = fullscreen.getClass().getDeclaredField("buttonTheme");
-                themeButton.setAccessible(true);
-            }
-            Object button = themeButton.get(fullscreen);
-            if (button == null) return;
-            invoke(button, "setVisible", false);
-            invoke(button, "setEnabled", false);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            warnOnce("theme button", exception);
-        }
-    }
-
-    /** Round minimaps (both of JourneyMap's minimap presets) become square. */
-    private static void squareMinimaps() {
+    /** Both of JourneyMap's minimap presets become square (if round) and small. */
+    private static void smallSquareMinimaps() {
         try {
             Object journeyMap = Class.forName("journeymap.client.JourneymapClient").getMethod("getInstance").invoke(null);
             if (journeyMap == null) return;
@@ -89,11 +67,20 @@ final class EchelonJourneyMap {
             for (int id = 1; id <= 2; id++) {
                 Object properties = journeyMap.getClass().getMethod("getMiniMapProperties", int.class).invoke(journeyMap, id);
                 if (properties == null) continue;
+                boolean presetChanged = false;
                 Object field = properties.getClass().getField("shape").get(properties);
                 Object shape = field.getClass().getMethod("get").invoke(field);
-                if (shape == null || !((Enum<?>) shape).name().equals("Circle")) continue;
-                Object square = enumConstant(shapes, "Square");
-                field.getClass().getMethod("set", Object.class).invoke(field, square);
+                if (shape != null && ((Enum<?>) shape).name().equals("Circle")) {
+                    field.getClass().getMethod("set", Object.class).invoke(field, enumConstant(shapes, "Square"));
+                    presetChanged = true;
+                }
+                Object size = properties.getClass().getField("sizePercent").get(properties);
+                Object percent = size.getClass().getMethod("get").invoke(size);
+                if (percent instanceof Integer value && value > MAX_MINIMAP_PERCENT) {
+                    size.getClass().getMethod("set", Object.class).invoke(size, MINIMAP_PERCENT);
+                    presetChanged = true;
+                }
+                if (!presetChanged) continue;
                 properties.getClass().getMethod("save").invoke(properties);
                 changed = true;
             }
@@ -102,7 +89,7 @@ final class EchelonJourneyMap {
             Object minimap = ui.getClass().getMethod("getMiniMap").invoke(ui);
             if (minimap != null) minimap.getClass().getMethod("reset").invoke(minimap);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            warnOnce("square minimap", exception);
+            warnOnce("small square minimap", exception);
         }
     }
 
@@ -210,11 +197,6 @@ final class EchelonJourneyMap {
             } catch (NoSuchFieldException ignored) { }
         }
         throw new NoSuchFieldException(type.getName() + "." + name);
-    }
-
-    private static void invoke(Object target, String name, boolean value) throws ReflectiveOperationException {
-        Method method = target.getClass().getMethod(name, boolean.class);
-        method.invoke(target, value);
     }
 
     private static void warnOnce(String what, Throwable exception) {

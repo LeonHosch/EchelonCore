@@ -185,5 +185,6 @@
   "map.echelon-core.encounter.respawns_in": "Kehrt zurück in %s",
   "map.echelon-core.encounter.respawns_soon": "Kehrt bald zurück",
   "map.echelon-core.encounter.bosses": "%s Bosse",
-  "screen.crazy-world-progression.workshop.category.boss_spawn": "Boss-Spawns"
+  "screen.crazy-world-progression.workshop.category.boss_spawn": "Boss-Spawns",
+  "map.echelon-core.layer.anomalies": "Anomalien"
 }
