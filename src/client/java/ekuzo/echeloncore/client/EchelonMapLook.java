@@ -46,8 +46,8 @@ final class EchelonMapLook {
     private static final int OAK_DARK = 0xFF2A1A0E, OAK = 0xFF4A2F18, OAK_LIGHT = 0xFF6B4423;
     private static final int GOLD = 0xFFC9A227, GOLD_DARK = 0xFF7A5E14;
     private static final AtomicBoolean MADE = new AtomicBoolean();
-    private static final java.util.Set<net.minecraft.client.gui.screens.Screen> FRAMED =
-            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** The screen events each fullscreen map was framed on (Fabric makes new ones on every init and resize). */
+    private static final java.util.Map<net.minecraft.client.gui.screens.Screen, Object> FRAMED = new java.util.WeakHashMap<>();
     /** Set after setting the theme failed once: no more warnings or config writes for this session. */
     private static boolean forceFailed;
     /** Set when the theme's files were written this session: JourneyMap may hold the old ones and must reload. */
@@ -73,9 +73,12 @@ final class EchelonMapLook {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> makeThemeLater(null));
         // On joining a world Echelon becomes the active theme if its files were just written (once per version).
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> makeThemeLater(client));
-        // AFTER_INIT runs again on every resize: the frame is hooked once per screen.
+        // AFTER_INIT runs again on every init and resize, with new screen events: the frame is hooked again then.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!screen.getClass().getName().equals("journeymap.client.ui.fullscreen.Fullscreen") || !FRAMED.add(screen)) return;
+            if (!screen.getClass().getName().equals("journeymap.client.ui.fullscreen.Fullscreen")) return;
+            Object events = ScreenEvents.afterExtract(screen);
+            if (FRAMED.get(screen) == events) return;
+            FRAMED.put(screen, events);
             ScreenEvents.afterExtract(screen).register((shown, graphics, mouseX, mouseY, delta) ->
                     frame(graphics, shown.width, shown.height));
         });
