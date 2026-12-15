@@ -8,7 +8,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Echelon's guide arrow: a golden compass needle (gilded tip, dark oak tail, a gold pivot cap) inside a dark oak
- * rim with a gold trim ring, and a small parchment plate under it with the distance to the goal.
+ * rim with a gold trim ring, and a small parchment plate under it with the distance to the goal. CWP lays it flat like
+ * a compass tipped toward the player; its colors are fixed (lit from one side of the screen).
  */
 final class EchelonCompassArrow implements WaypointClient.ArrowStyle {
     private static final int GOLD = 0xF2C54A, GOLD_DEEP = 0xB8862A, GOLD_PALE = 0xFFF0B0;
@@ -30,7 +31,7 @@ final class EchelonCompassArrow implements WaypointClient.ArrowStyle {
                 double a = Math.PI * 2 * i / 8, b = Math.PI * 2 * (i + 1) / 8;
                 Vec3 p = shape.center.add(planar(shape, a, 1.8)).add(shape.depth.scale(side * 1.1 * shape.pixel));
                 Vec3 q = shape.center.add(planar(shape, b, 1.8)).add(shape.depth.scale(side * 1.1 * shape.pixel));
-                shape.triangle(top, p, q, argb(WaypointClient.ArrowShape.shade(GOLD_DEEP, a + 1)));
+                shape.triangle(top, p, q, argb(WaypointClient.ArrowShape.shade(GOLD_DEEP, a + shape.heading + 1)));
             }
         }
     }
@@ -59,10 +60,12 @@ final class EchelonCompassArrow implements WaypointClient.ArrowStyle {
     private static void rim(WaypointClient.ArrowShape shape) {
         for (int i = 0; i < RING_SEGMENTS; i++) {
             double a = Math.PI * 2 * i / RING_SEGMENTS, b = Math.PI * 2 * (i + 1) / RING_SEGMENTS;
-            int oak = WaypointClient.ArrowShape.shade(OAK, a);
+            // Lit from a fixed side of the screen, however the needle is turned.
+            double lit = a + shape.heading;
+            int oak = WaypointClient.ArrowShape.shade(OAK, lit);
             ring(shape, a, b, 15.0, 17.2, 0.0, argb(oak));
             ring(shape, a, b, 17.2, 17.2, 1.2, argb(darker(oak)));
-            ring(shape, a, b, 14.0, 15.0, 0.0, argb(WaypointClient.ArrowShape.shade(GOLD, a)));
+            ring(shape, a, b, 14.0, 15.0, 0.0, argb(WaypointClient.ArrowShape.shade(GOLD, lit)));
             // Gold studs at the four quarters.
             if (i % (RING_SEGMENTS / 4) == 0) {
                 double m = (a + b) / 2;
