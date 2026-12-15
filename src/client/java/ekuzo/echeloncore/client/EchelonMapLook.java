@@ -24,9 +24,9 @@ import java.util.stream.Stream;
  *   <li>CWP's map layers (roads, the route, quests) in ink and parchment colors with a sealed scroll as quest icon;</li>
  *   <li>Echelon's own JourneyMap UI theme "Echelon" (toolbars, buttons, icons, minimap frames), painted entirely in
  *       code by {@link EchelonMapTheme} (no other theme is copied or used). It is written once per version to
- *       journeymap/icon/theme/echelon, set as the default theme and made the active theme each time a world is joined
- *       and while playing (see {@link #forceTheme()}; a small square minimap and parchment map colors:
- *       {@link EchelonJourneyMap});</li>
+ *       journeymap/icon/theme/echelon, set as the default theme and made the active theme once, when a new version
+ *       of its files was written (see {@link #forceTheme()}); after that the player's choice stays (minimap shape, size
+ *       and map colors are JourneyMap's own, see {@link EchelonJourneyMap});</li>
  *   <li>a dark oak frame with gold trim and corner studs around the fullscreen map.</li>
  * </ul>
  * Without JourneyMap only the colors are set (they are unused then).
@@ -71,7 +71,7 @@ final class EchelonMapLook {
         // Written right away, before JourneyMap first loads its theme; tried again when a world is joined.
         makeTheme();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> makeThemeLater(null));
-        // On joining a world Echelon is made the active theme again, also when the player picked another one.
+        // On joining a world Echelon becomes the active theme if its files were just written (once per version).
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> makeThemeLater(client));
         // AFTER_INIT runs again on every resize: the frame is hooked once per screen.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
@@ -150,7 +150,7 @@ final class EchelonMapLook {
     }
 
     /**
-     * Makes Echelon JourneyMap's active theme. JourneyMap keeps the active theme's name in its core properties
+     * Makes Echelon JourneyMap's active theme, once after its files were (re)written. JourneyMap keeps the active theme's name in its core properties
      * ({@code CoreProperties.themeName}, saved as "themeName" in journeymap/config/&lt;version&gt;/journeymap.core.config)
      * and loads the theme of that name from journeymap/icon/theme with {@code ThemeLoader.getThemeByName}.
      * {@code ThemeLoader.setCurrentTheme} sets the name, reloads the theme and resets the minimap; the properties are
@@ -161,15 +161,12 @@ final class EchelonMapLook {
         if (forceFailed) return;
         try {
             Class<?> loader = Class.forName("journeymap.client.io.ThemeLoader");
-            Object current = loader.getMethod("getCurrentTheme").invoke(null);
-            boolean reload = reloadPending;
-            if (!reload && current != null && THEME.equals(current.getClass().getField("name").get(current))) return;
-            if (reload) {
-                // Drop the images JourneyMap loaded from the old files, so the new ones are read.
-                Class<?> cache = Class.forName("journeymap.client.texture.TextureCache");
-                cache.getMethod("purgeThemeImages", java.util.Map.class).invoke(null, cache.getField("themeImages").get(null));
-                reloadPending = false;
-            }
+            // Only once, after new theme files were written: otherwise the player's (or server's) choice stays.
+            if (!reloadPending) return;
+            reloadPending = false;
+            // Drop the images JourneyMap loaded from the old files, so the new ones are read.
+            Class<?> cache = Class.forName("journeymap.client.texture.TextureCache");
+            cache.getMethod("purgeThemeImages", java.util.Map.class).invoke(null, cache.getField("themeImages").get(null));
             Object theme = loader.getMethod("getThemeByName", String.class).invoke(null, THEME);
             // Unknown names give JourneyMap's default theme back.
             if (theme == null || !THEME.equals(theme.getClass().getField("name").get(theme)))
