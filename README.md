@@ -188,8 +188,8 @@ EchelonCore currently ships no captured portal template or placed portal. Future
 Install the following in the `mods` directory on every client and the server:
 
 1. Fabric API
-2. `crazy-world-progression-0.7.0.jar`
-3. `echelon-core-0.7.0.jar`
+2. `crazy-world-progression-0.8.0.jar`
+3. `echelon-core-0.8.0.jar`
 
 Keep the mod versions identical on both sides. EchelonCore will not load without CWP.
 
@@ -250,7 +250,7 @@ Because CWP is included as a Gradle subproject, this compiles and packages both 
 
 ```text
 ../CrazyWorldProgression/build/libs/crazy-world-progression-0.7.0.jar
-build/libs/echelon-core-0.7.0.jar
+build/libs/echelon-core-0.8.0.jar
 ```
 
 Ignore `-sources.jar` when installing the mods.

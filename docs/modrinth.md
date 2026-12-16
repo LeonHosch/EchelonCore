@@ -83,7 +83,13 @@ Echelon Core is in beta (0.x). Expect changes before 1.0.
 
 ---
 
-## 2. Changelog (version 0.7.0)
+## 2. Changelog (version 0.8.0)
+
+```markdown
+- Works with Crazy World Progression 0.8.0
+```
+
+## Changelog (version 0.7.0)
 
 ```markdown
 - Now on Crazy World Progression 0.7.0
@@ -135,9 +141,9 @@ First public release, on Crazy World Progression 0.5.0.
 | Environment | Client and server: required on both |
 | License | MIT |
 | Source | https://github.com/LeonHosch/EchelonCore |
-| Version number | 0.7.0 |
+| Version number | 0.8.0 |
 | Release channel | Beta |
 | Loader | Fabric |
 | Game version | 26.2 |
-| File | `echelon-core-0.7.0.jar` (not the `-sources` jar) |
+| File | `echelon-core-0.8.0.jar` (not the `-sources` jar) |
 | Dependencies | Crazy World Progression (required), Fabric API (required), GeckoLib (required), JourneyMap (optional) |
